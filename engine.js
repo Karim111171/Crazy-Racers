@@ -24,37 +24,105 @@ const MAIN_LEN = 43, PIT_LEN = 7;
 
 // ---- placeholder event cards (the 16 real ones are still to be designed) ----
 const EVENTS = [
-  {id: 'e1', text: 'Pit-wall bonus: you receive 1000.', cash: 1000},
-  {id: 'e2', text: 'Speeding in the pit lane: pay 1000.', cash: -1000},
-  {id: 'e3', text: 'Fuel surcharge: pay 500.', cash: -500},
-  {id: 'e4', text: 'TV rights: you receive 1500.', cash: 1500},
-  {id: 'e5', text: 'Perfect slipstream: move forward 2 squares.', move: 2},
-  {id: 'e6', text: 'Oil on the track: move back 2 squares.', move: -2},
-  {id: 'e7', text: 'Tailwind: +3 movement points on your next turn.', mod: 3},
-  {id: 'e8', text: 'Headwind: -2 movement points on your next turn.', mod: -2},
-  {id: 'e9', text: 'Practice data: draw a Race card.', draw: 1},
-  {id: 'e10', text: 'Equipment stolen: discard a random Race card.', lose: 1},
-  {id: 'e11', text: 'Sponsor party: you receive 2000.', cash: 2000},
-  {id: 'e12', text: 'Tax audit: pay 1500.', cash: -1500},
-  {id: 'e13', text: 'Overtime: pay 500 per mechanic you employ.', perMech: -500},
-  {id: 'e14', text: 'Fans cheer: +2 movement points on your next turn.', mod: 2},
-  {id: 'e15', text: 'Research grant: you receive 1000.', cash: 1000},
-  {id: 'e16', text: 'Rain shower: -3 movement points on your next turn.', mod: -3}
+  {id: 'e1', fr: "Prime du stand : vous recevez 1 000 $.", text: 'Pit-wall bonus: you receive 1000.', cash: 1000},
+  {id: 'e2', fr: "Excès de vitesse dans la voie des stands : payez 1 000 $.", text: 'Speeding in the pit lane: pay 1000.', cash: -1000},
+  {id: 'e3', fr: "Surtaxe sur le carburant : payez 500 $.", text: 'Fuel surcharge: pay 500.', cash: -500},
+  {id: 'e4', fr: "Droits télé : vous recevez 1 500 $.", text: 'TV rights: you receive 1500.', cash: 1500},
+  {id: 'e5', fr: "Aspiration parfaite : avancez de 2 cases.", text: 'Perfect slipstream: move forward 2 squares.', move: 2},
+  {id: 'e6', fr: "Huile sur la piste : reculez de 2 cases.", text: 'Oil on the track: move back 2 squares.', move: -2},
+  {id: 'e7', fr: "Vent arrière : +3 points de déplacement à votre prochain tour.", text: 'Tailwind: +3 movement points on your next turn.', mod: 3},
+  {id: 'e8', fr: "Vent de face : −2 points de déplacement à votre prochain tour.", text: 'Headwind: -2 movement points on your next turn.', mod: -2},
+  {id: 'e9', fr: "Données des essais : piochez une carte Course.", text: 'Practice data: draw a Race card.', draw: 1},
+  {id: 'e10', fr: "Matériel volé : défaussez une carte Course au hasard.", text: 'Equipment stolen: discard a random Race card.', lose: 1},
+  {id: 'e11', fr: "Soirée des sponsors : vous recevez 2 000 $.", text: 'Sponsor party: you receive 2000.', cash: 2000},
+  {id: 'e12', fr: "Contrôle fiscal : payez 1 500 $.", text: 'Tax audit: pay 1500.', cash: -1500},
+  {id: 'e13', fr: "Heures supplémentaires : payez 500 $ par Mécano employé.", text: 'Overtime: pay 500 per mechanic you employ.', perMech: -500},
+  {id: 'e14', fr: "Les fans vous acclament : +2 points de déplacement à votre prochain tour.", text: 'Fans cheer: +2 movement points on your next turn.', mod: 2},
+  {id: 'e15', fr: "Subvention de recherche : vous recevez 1 000 $.", text: 'Research grant: you receive 1000.', cash: 1000},
+  {id: 'e16', fr: "Averse : −3 points de déplacement à votre prochain tour.", text: 'Rain shower: -3 movement points on your next turn.', mod: -3}
 ];
 
 const PROB_NAME = {tire: 'Worn tyre', engine: 'Engine problem', gear: 'Gearbox problem'};
 const FIX_NAME = {tire: 'Tyre repaired', engine: 'Engine repaired', gear: 'Gearbox repaired'};
-function cardInfo(c) {
+const PROB_FR = {tire: 'Pneu usé', engine: 'Problème moteur', gear: 'Problème boîte de vitesse'};
+const FIX_FR = {tire: 'Pneu réparé', engine: 'Moteur réparé', gear: 'Boîte de vitesse réparée'};
+const PART_FR = {tire: 'votre pneu', engine: 'votre moteur', gear: 'votre boîte de vitesse'};
+function cardInfo(c, lang) {
+  const fr = lang === 'fr', say = (en, french) => fr ? french : en;
   switch (c.t) {
-    case 'prob': return {title: PROB_NAME[c.k], desc: 'Play on an opponent: they lose the white die until repaired.', kind: 'attack'};
-    case 'fix': return {title: FIX_NAME[c.k], desc: 'Repairs your ' + c.k + ' problem.', kind: 'fix'};
-    case 'turbo': return {title: 'Turbo', desc: '+5 movement points this turn.', kind: 'boost'};
-    case 'drive': return {title: c.n > 0 ? 'Good line +' + c.n : 'Bad line ' + c.n,
-      desc: (c.n > 0 ? 'Gives ' : 'Takes ') + Math.abs(c.n) + ' movement points to any driver on their next roll.', kind: c.n > 0 ? 'boost' : 'attack'};
-    case 'chance': return {title: 'Chance', desc: 'Step onto the next square when short of points, or clear a problem for 2000.', kind: 'chance'};
+    case 'prob': return {title: say(PROB_NAME, PROB_FR)[c.k], desc: say('Play on an opponent: they lose the white die until repaired.', 'À jouer contre un adversaire : plus de dé Blanc jusqu’à la réparation.'), kind: 'attack'};
+    case 'fix': return {title: say(FIX_NAME, FIX_FR)[c.k], desc: say('Repairs your ' + c.k + ' problem.', 'Répare ' + PART_FR[c.k] + '.'), kind: 'fix'};
+    case 'turbo': return {title: 'Turbo', desc: say('+5 movement points this turn.', '+5 points de déplacement pour ce tour.'), kind: 'boost'};
+    case 'drive': return {title: say(c.n > 0 ? 'Good line +' + c.n : 'Bad line ' + c.n, c.n > 0 ? 'Conduite +' + c.n : 'Conduite −' + -c.n),
+      desc: say((c.n > 0 ? 'Gives ' : 'Takes ') + Math.abs(c.n) + ' movement points to any driver on their next roll.',
+        (c.n > 0 ? 'Ajoute ' : 'Retire ') + Math.abs(c.n) + ' points de déplacement au prochain lancer d’un pilote.'), kind: c.n > 0 ? 'boost' : 'attack'};
+    case 'chance': return {title: 'Chance', desc: say('Step onto the next square when short of points, or clear a problem for 2000.', 'Avancer d’une case quand il manque des points, ou réparer un problème pour 2 000 $.'), kind: 'chance'};
   }
   return {title: '?', desc: '', kind: ''};
 }
+
+// ---- what the race log says, in each language ----
+const dollars = n => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0') + '\u00a0$';
+const PROBLEM_WORD = {tire: 'pneu usé', engine: 'moteur', gear: 'boîte de vitesse'};
+const LOG = {
+  en: {
+    tooMany: (n, card) => n + ' holds too many cards and discards ' + card + '.',
+    dismiss: (n, v) => n + ' dismisses a mechanic (severance ' + v + ').',
+    bankrupt: (n, why) => n + ' is bankrupt and out of the race (' + why + ').',
+    salaries: (n, v) => n + ' pays salaries: ' + v + '.',
+    dismissForPay: (n, v) => n + ' dismisses a mechanic to cover salaries (severance ' + v + ').',
+    jump: (n, bonus, num, steps) => n + (bonus ? ' hits bonus ' + num + ' and advances ' : ' hits malus ' + num + ' and drops back ') + steps + ' squares.',
+    sponsor: n => n + ' buys a Sponsor card.',
+    draws: n => n + ' draws a Race card.',
+    event: (n, ev) => n + ' draws an Event card: ' + ev.text,
+    plays: (n, card, target) => n + ' plays ' + card + ' on ' + target + '.',
+    repairs: (n, card) => n + ' repairs: ' + card + '.',
+    turbo: n => n + ' plays Turbo (+5).',
+    chanceFix: (n, v, k) => n + ' uses Chance and pays ' + v + ' to clear the ' + k + ' problem.',
+    hires: (n, num, v) => n + ' hires mechanic #' + num + ' (' + v + ').',
+    rolls: (n, dice, sum, bonus, capital) => n + ' rolls ' + dice + ' = ' + sum + (bonus ? (bonus > 0 ? ' +' : ' ') + bonus + ' (cards/events)' : '') + ' -> ' + capital + ' movement points.',
+    chanceMove: n => n + ' uses Chance to step onto the next square.',
+    pits: n => n + ' enters the pit lane: all problems fixed.',
+    tie: (place, rolls) => 'Tie for place ' + place + ', dice roll: ' + rolls + '.',
+    qualifying: () => '--- Qualifying lap ---',
+    qualRoll: (n, dice, sum) => n + ' rolls ' + dice + ' = ' + sum + ' (qualifying lap, costs ignored).',
+    race: (r, of) => '=== Race ' + r + ' of ' + of + ' ===',
+    grid: (prev, list) => 'Grid' + (prev ? ' (result of race ' + prev + ')' : '') + ': ' + list,
+    plots: (n, k) => n + ' places ' + k + ' sponsor plot(s).',
+    flag: n => n + ' takes the chequered flag!',
+    result: (r, list) => 'Race ' + r + ' result: ' + list,
+    champion: n => 'Champion: ' + n
+  },
+  // written as "Name : …" so that any driver name reads correctly
+  fr: {
+    tooMany: (n, card) => n + ' : trop de cartes, « ' + card + ' » est défaussée.',
+    dismiss: (n, v) => n + ' : un Mécano licencié (prime ' + dollars(v) + ').',
+    bankrupt: (n, why) => n + ' : faillite, hors de la course.',
+    salaries: (n, v) => n + ' : salaires payés, ' + dollars(v) + '.',
+    dismissForPay: (n, v) => n + ' : un Mécano licencié pour payer les salaires (prime ' + dollars(v) + ').',
+    jump: (n, bonus, num, steps) => n + ' : ' + (bonus ? 'bonus ' + num + ', avance de ' : 'malus ' + num + ', recule de ') + steps + ' cases.',
+    sponsor: n => n + ' : achat d’une carte Sponsor.',
+    draws: n => n + ' : pioche une carte Course.',
+    event: (n, ev) => n + ' : carte Événement. ' + ev.fr,
+    plays: (n, card, target) => n + ' : « ' + card + ' » sur ' + target + '.',
+    repairs: (n, card) => n + ' : ' + card.toLowerCase() + '.',
+    turbo: n => n + ' : Turbo (+5).',
+    chanceFix: (n, v, k) => n + ' : carte Chance et ' + dollars(v) + ' pour réparer (' + PROBLEM_WORD[k] + ').',
+    hires: (n, num, v) => n + ' : recrute le Mécano ' + num + ' (' + dollars(v) + ').',
+    rolls: (n, dice, sum, bonus, capital) => n + ' : dés ' + dice + ' = ' + sum + (bonus ? (bonus > 0 ? ' +' : ' ') + bonus + ' (cartes/événements)' : '') + ' → ' + capital + ' points.',
+    chanceMove: n => n + ' : carte Chance pour passer sur la case suivante.',
+    pits: n => n + ' : entrée aux stands, tout est réparé.',
+    tie: (place, rolls) => 'Égalité pour la place ' + place + ', lancer de dés : ' + rolls + '.',
+    qualifying: () => '--- Tour de qualification ---',
+    qualRoll: (n, dice, sum) => n + ' : dés ' + dice + ' = ' + sum + ' (qualification, sans les coûts).',
+    race: (r, of) => '=== Course ' + r + ' sur ' + of + ' ===',
+    grid: (prev, list) => 'Grille' + (prev ? ' (résultat de la course ' + prev + ')' : '') + ' : ' + list,
+    plots: (n, k) => n + ' : ' + k + ' sponsor(s) placé(s).',
+    flag: n => n + ' : drapeau à damier !',
+    result: (r, list) => 'Résultat de la course ' + r + ' : ' + list,
+    champion: n => 'Champion : ' + n
+  }
+};
 
 function mulberry32(a) {
   return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a);
@@ -92,6 +160,7 @@ function createGame(opts) {
   const boards = opts.boards && opts.boards.length ? opts.boards : [opts.board];
   let board = boards[0], T = layout(board);
   const rng = opts.rng || Math.random;
+  const lang = opts.lang === 'fr' ? 'fr' : 'en', say = LOG[lang];
   const hooks = opts.hooks || {};
   const E = async (t, d) => { if (hooks.emit) await hooks.emit(t, d, G); };
   const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -134,7 +203,7 @@ function createGame(opts) {
       const i = await agentOf(p).discard({G, p, hand: p.hand});
       const [x] = p.hand.splice(Math.max(0, Math.min(p.hand.length - 1, i | 0)), 1);
       G.courseDiscard.push(x);
-      await log(p.name + ' holds too many cards and discards ' + cardInfo(x).title + '.');
+      await log(say.tooMany(p.name, cardInfo(x, lang).title));
     }
     await E('draw', {p, card: c, why});
   }
@@ -148,11 +217,11 @@ function createGame(opts) {
     if (amount <= 0) return true;
     while (p.cash < amount && p.hired > 0) {
       const prime = rules.meccanos[p.hired - 1].hire / 2; p.hired--; p.cash += prime;
-      await log(p.name + ' dismisses a mechanic (severance ' + prime + ').');
+      await log(say.dismiss(p.name, prime));
     }
     if (p.cash >= amount) { p.cash -= amount; return true; }
     p.cash = 0; p.hired = 0;
-    if (inRace) { p.bankrupt = true; p.elimOrder = ++G.elim; await log(p.name + ' is bankrupt and out of the race (' + why + ').'); await E('bankrupt', {p}); }
+    if (inRace) { p.bankrupt = true; p.elimOrder = ++G.elim; await log(say.bankrupt(p.name, why)); await E('bankrupt', {p}); }
     return false;
   }
   // returns what was paid, and what came back from mechanics dismissed to afford it
@@ -161,9 +230,9 @@ function createGame(opts) {
     while (true) {
       const due = salaryDue(p);
       if (due === 0) return {salary: 0, severance, dismissed};
-      if (p.cash >= due) { p.cash -= due; await log(p.name + ' pays salaries: ' + due + '.'); return {salary: due, severance, dismissed}; }
+      if (p.cash >= due) { p.cash -= due; await log(say.salaries(p.name, due)); return {salary: due, severance, dismissed}; }
       const prime = rules.meccanos[p.hired - 1].hire / 2; p.hired--; p.cash += prime; severance += prime; dismissed++;
-      await log(p.name + ' dismisses a mechanic to cover salaries (severance ' + prime + ').');
+      await log(say.dismissForPay(p.name, prime));
     }
   }
 
@@ -192,7 +261,7 @@ function createGame(opts) {
     if (p.finished || p.bankrupt || !cellAt(p.pos).sym.some(s => s.t === 'sponsor')) return;
     const onSale = isTrial || G.race < rules.races;
     if (onSale && p.cash >= rules.sponsorCost && await agentOf(p).buySponsor({G, p})) {
-      p.cash -= rules.sponsorCost; p.sponsorCards++; await log(p.name + ' buys a Sponsor card.'); await E('sponsorBuy', {p});
+      p.cash -= rules.sponsorCost; p.sponsorCards++; await log(say.sponsor(p.name)); await E('sponsorBuy', {p});
     }
   }
 
@@ -203,13 +272,13 @@ function createGame(opts) {
     for (const s of isTrial ? [] : cellAt(p.pos).sym) {
       const bonus = s.t === 'bonus' && sum === s.n, malus = s.t === 'malus' && sum === s.n;
       if (!bonus && !malus) continue;
-      await log(p.name + (bonus ? ' hits bonus ' + s.n + ' and advances ' + rules.bonusSteps : ' hits malus ' + s.n + ' and drops back ' + rules.malusSteps) + ' squares.');
+      await log(say.jump(p.name, bonus, s.n, bonus ? rules.bonusSteps : rules.malusSteps));
       await shift(p, bonus ? rules.bonusSteps : -rules.malusSteps, s.t);
       return offerSponsor(p, isTrial);   // no card is drawn after a bonus or a malus
     }
     for (const s of cellAt(p.pos).sym) {
       // no card is drawn in the qualifying lap
-      if (s.t === 'course' && !isTrial) { await giveCourse(p, 'square'); await log(p.name + ' draws a Race card.'); }
+      if (s.t === 'course' && !isTrial) { await giveCourse(p, 'square'); await log(say.draws(p.name)); }
       else if (s.t === 'event' && !isTrial) {
         // a car moved by the Event card can buy a Sponsor card where it lands, nothing else
         if (await drawEvent(p)) return offerSponsor(p, isTrial);
@@ -220,7 +289,7 @@ function createGame(opts) {
 
   async function drawEvent(p) {
     const ev = G.eventDeck.shift(); G.eventDeck.push(ev);
-    await log(p.name + ' draws an Event card: ' + ev.text);
+    await log(say.event(p.name, ev));
     await E('event', {p, ev});
     if (ev.cash) { if (ev.cash > 0) p.cash += ev.cash; else await pay(p, -ev.cash, 'event', !G.trial); }
     if (p.bankrupt) return;
@@ -239,20 +308,20 @@ function createGame(opts) {
     const tgt = act.target != null ? P[act.target] : null;
     if (c.t === 'prob') {
       if (!tgt || tgt === p || tgt.bankrupt || tgt.finished || tgt.problems.includes(c.k)) return false;
-      tgt.problems.push(c.k); await log(p.name + ' plays ' + cardInfo(c).title + ' on ' + tgt.name + '.');
+      tgt.problems.push(c.k); await log(say.plays(p.name, cardInfo(c, lang).title, tgt.name));
     } else if (c.t === 'fix') {
       if (!p.problems.includes(c.k)) return false;
-      p.problems.splice(p.problems.indexOf(c.k), 1); await log(p.name + ' repairs: ' + cardInfo(c).title + '.');
+      p.problems.splice(p.problems.indexOf(c.k), 1); await log(say.repairs(p.name, cardInfo(c, lang).title));
     } else if (c.t === 'turbo') {
-      p.mods.push({n: 5, src: 'turbo'}); await log(p.name + ' plays Turbo (+5).');
+      p.mods.push({n: 5, src: 'turbo'}); await log(say.turbo(p.name));
     } else if (c.t === 'drive') {
       if (!tgt || tgt.bankrupt || tgt.finished) return false;
-      tgt.mods.push({n: c.n, src: 'drive'}); await log(p.name + ' plays ' + cardInfo(c).title + ' on ' + tgt.name + '.');
+      tgt.mods.push({n: c.n, src: 'drive'}); await log(say.plays(p.name, cardInfo(c, lang).title, tgt.name));
     } else if (c.t === 'chance') {
       if (!p.problems.length || p.cash < rules.chanceFixCost) return false;
       const k = act.fix && p.problems.includes(act.fix) ? act.fix : p.problems[0];
       p.cash -= rules.chanceFixCost; p.problems.splice(p.problems.indexOf(k), 1);
-      await log(p.name + ' uses Chance and pays ' + rules.chanceFixCost + ' to clear the ' + k + ' problem.');
+      await log(say.chanceFix(p.name, rules.chanceFixCost, k));
     } else return false;
     G.courseDiscard.push(p.hand.splice(act.card, 1)[0]);
     await E('card', {p, card: c, target: tgt});
@@ -264,7 +333,7 @@ function createGame(opts) {
     const m = rules.meccanos[p.hired];
     if (p.cash < m.hire) return false;
     p.cash -= m.hire; p.hired++;
-    await log(p.name + ' hires mechanic #' + p.hired + ' (' + m.hire + ').');
+    await log(say.hires(p.name, p.hired, m.hire));
     await E('hire', {p}); return true;
   }
 
@@ -286,12 +355,12 @@ function createGame(opts) {
     const bonus = p.mods.reduce((s, m) => s + m.n, 0);
     p.mods = [];
     const capital = Math.max(0, sum + bonus);
-    await log(p.name + ' rolls ' + dice.map(d => d.v).join(' + ') + ' = ' + sum + (bonus ? (bonus > 0 ? ' +' : ' ') + bonus + ' (cards/events)' : '') + ' -> ' + capital + ' movement points.');
+    await log(say.rolls(p.name, dice.map(d => d.v).join(' + '), sum, bonus, capital));
     await E('roll', {p, dice, sum, bonus, capital});
     const from = p.pos;
     await move(p, capital);
     if (!p.finished && !p.bankrupt) await landing(p, sum, false, p.pos !== from);
-    if (p.finished) { await log(p.name + ' takes the chequered flag!'); await E('finish', {p}); }
+    if (p.finished) { await log(say.flag(p.name)); await E('finish', {p}); }
     await E('turnEnd', {p});
   }
 
@@ -314,7 +383,7 @@ function createGame(opts) {
         if (!p.finished && pts > 0 && p.hand.some(c => c.t === 'chance') && await agentOf(p).useChance({G, p, pts, cost: cell.cost})) {
           const i = p.hand.findIndex(c => c.t === 'chance');
           G.courseDiscard.push(p.hand.splice(i, 1)[0]);
-          await log(p.name + ' uses Chance to step onto the next square.');
+          await log(say.chanceMove(p.name));
           const was = p.finished; p.pos = nx.pos; registerCross(p, nx.cross); if (was) p.beyond++;
           if (nx.pos.path === 'pit' && nx.pos.idx === 0) p.problems = [];
           await E('move', {p, why: 'chance'}); pts = 0;
@@ -323,7 +392,7 @@ function createGame(opts) {
       }
       pts -= cell.cost;
       const was = p.finished; p.pos = nx.pos; registerCross(p, nx.cross); if (was) p.beyond++;
-      if (nx.pos.path === 'pit' && nx.pos.idx === 0 && p.problems.length) { p.problems = []; await log(p.name + ' enters the pit lane: all problems fixed.'); }
+      if (nx.pos.path === 'pit' && nx.pos.idx === 0 && p.problems.length) { p.problems = []; await log(say.pits(p.name)); }
       await E('move', {p, why: 'step'});
     }
   }
@@ -332,7 +401,7 @@ function createGame(opts) {
   // Players still level roll the two dice: the highest total goes in front, and those who tie again roll again.
   async function rollOff(tied, place, depth = 0) {
     const rolls = tied.map(p => { const dice = [{k: 'white', v: dieRoll('white')}, {k: 'red', v: dieRoll('red')}]; return {p, dice, sum: dice[0].v + dice[1].v}; });
-    await log('Tie for place ' + (place + 1) + ', dice roll: ' + rolls.map(r => r.p.name + ' ' + r.sum).join(', ') + '.');
+    await log(say.tie(place + 1, rolls.map(r => r.p.name + ' ' + r.sum).join(', ')));
     await E('tieRoll', {rolls, place});
     const order = [];
     for (const total of [...new Set(rolls.map(r => r.sum))].sort((a, b) => b - a)) {
@@ -345,7 +414,7 @@ function createGame(opts) {
     G.phase = 'trial'; G.trial = true; G.need = 2;
     const cars = activeCars();
     cars.forEach(p => { p.pos = {path: 'main', idx: T.n - 1}; p.crossings = 0; p.finished = false; p.beyond = 0; p.finishRound = 0; p.mods = []; });
-    await log('--- Qualifying lap ---'); await E('trialStart', {});
+    await log(say.qualifying()); await E('trialStart', {});
     let round = 0;
     while (cars.some(p => !p.finished) && round < 200) {
       round++; G.round = round;
@@ -355,7 +424,7 @@ function createGame(opts) {
         const dice = [{k: 'white', v: dieRoll('white')}, {k: 'red', v: dieRoll('red')}];
         const sum = dice[0].v + dice[1].v; p.lastSum = sum;
         const bonus = p.mods.reduce((s, m) => s + m.n, 0); p.mods = [];
-        await log(p.name + ' rolls ' + dice.map(d => d.v).join(' + ') + ' = ' + sum + ' (qualifying lap, costs ignored).');
+        await log(say.qualRoll(p.name, dice.map(d => d.v).join(' + '), sum));
         await E('roll', {p, dice, sum, bonus: 0, capital: sum});
         await shift(p, sum, 'trial');
         if (!p.finished) await landing(p, sum, true, true);
@@ -383,12 +452,12 @@ function createGame(opts) {
       p.pos = {path: 'main', idx: T.n - 1};   // the new circuit may have fewer squares than the last one
     }
     for (const p of P) for (let i = 0; i < rules.startCards; i++) { const c = drawCourse(); if (c) p.hand.push(c); }
-    await log('=== Race ' + G.race + ' of ' + rules.races + ' ==='); await E('raceStart', {});
+    await log(say.race(G.race, rules.races)); await E('raceStart', {});
 
     // The qualifying lap sets the grid for the first race only. After that, cars start in the order they finished the previous race.
     const grid = G.race === 1 ? await trial() : G.lastResult.map(r => r.p);
     grid.forEach((p, i) => { p.grid = i; });
-    await log('Grid' + (G.race > 1 ? ' (result of race ' + (G.race - 1) + ')' : '') + ': ' + grid.map((p, i) => (i + 1) + '. ' + p.name).join('  '));
+    await log(say.grid(G.race > 1 ? G.race - 1 : 0, grid.map((p, i) => (i + 1) + '. ' + p.name).join('  ')));
     grid.forEach((p, i) => { p.pos = {path: 'main', idx: T.n - 1 - Math.floor(i / 2)}; p.crossings = 0; p.finished = false; p.beyond = 0; });
     G.phase = 'grid'; await E('grid', {grid});
 
@@ -404,7 +473,7 @@ function createGame(opts) {
         if (G.plots.filter(x => x.target === t).length >= rules.sponsorMaxPerCar) continue;
         G.plots.push({sponsor: p.id, target: t}); p.sponsorCards--; placed++;
       }
-      if (placed) await log(p.name + ' places ' + placed + ' sponsor plot(s).');
+      if (placed) await log(say.plots(p.name, placed));
     }
     await E('sponsorsPlaced', {});
 
@@ -451,7 +520,7 @@ function createGame(opts) {
     });
     for (const r of res) Object.assign(r, await paySalaries(r.p));
     G.lastResult = res;
-    await log('Race ' + G.race + ' result: ' + res.map(r => (r.rank + 1) + '. ' + r.p.name + ' (+' + r.pts + ')').join('  '));
+    await log(say.result(G.race, res.map(r => (r.rank + 1) + '. ' + r.p.name + ' (+' + r.pts + ')').join('  ')));
     await E('raceEnd', {res});
     return res;
   }
@@ -460,7 +529,7 @@ function createGame(opts) {
     for (let r = 0; r < rules.races; r++) await runRace();
     const final = P.slice().sort((a, b) => b.points - a.points || b.wins - a.wins || b.cash - a.cash);
     G.phase = 'done'; G.final = final;
-    await log('Champion: ' + final[0].name);
+    await log(say.champion(final[0].name));
     await E('championship', {final});
     return final;
   }

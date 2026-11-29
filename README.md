@@ -5,7 +5,9 @@
 - board.json / board.js : traced circuit (43-cell main loop + 7-cell pit lane, costs, symbols, x/y on 1600x1291 board.jpg)
 - board.jpg  : board image used by the UI
 - phone.js, phone.css : the layout for phones held upright (same game, different screen)
-- home.css, assets/brand : the opening page and the car picture
+- home.css, assets/brand : the opening page, the game settings window and the car picture
+- assets/thumbs : small circuit pictures for the settings (made by tools/make_circuits.js)
+- translations: every text is written as L(English, French) in index.html and phone.js; cards, events and race log are in engine.js
 - rules.js, rules.css : the rules page in the game; its text is rules-en.js and rules-fr.js, made from the rule books
 - manifest.webmanifest, assets/icons : name and icon when added to a phone's home screen
 - circuits.js, assets/circuits/*.jpg : the extra circuits (made by tools/make_circuits.js, do not edit by hand)

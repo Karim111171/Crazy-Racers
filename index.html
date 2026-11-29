@@ -189,26 +189,34 @@ div.f{display:flex;flex-direction:column;gap:3px;font-size:13px;color:var(--mute
 <script src="engine.js"></script>
 <script>
 'use strict';
-const {createGame, makeBot, cardInfo, mulberry32} = CR;
+const {createGame, makeBot, mulberry32} = CR;
+const cardInfo = c => CR.cardInfo(c, UI.lang);
 const SEATS = [
   {c:'#f08a1c', ink:'#1a0f00', n:'Orange'}, {c:'#27a85a', ink:'#fff', n:'Green'}, {c:'#f0d21b', ink:'#1a1500', n:'Yellow'},
   {c:'#dc3a2e', ink:'#fff', n:'Red'}, {c:'#3563d6', ink:'#fff', n:'Blue'}, {c:'#8f4cc2', ink:'#fff', n:'Purple'}
 ];
-const TYPES = [['human','Human'],['none','Bot, no mechanics'],['amateur','Bot, amateur team'],['pro','Bot, pro team']];
+const TYPES = [['human','Human','Humain'],['none','Bot, no mechanics','Bot sans mécanos'],['amateur','Bot, amateur team','Bot équipe amateur'],['pro','Bot, pro team','Bot équipe pro']];
 const MAX_LENGTH = 20;   // highest number of races, or of laps, in a custom game
-const PRESETS = {quick:{races:1,laps:3,label:'Quick: 1 race, 3 laps'}, standard:{races:3,laps:3,label:'Standard: 3 races, 3 laps'}, full:{races:5,laps:3,label:'Championship: 5 races, 3 laps'}};
+const PRESETS = {quick:{races:1,laps:3,en:'Quick',fr:'Rapide'}, standard:{races:3,laps:3,en:'Standard',fr:'Standard'}, full:{races:5,laps:3,en:'Championship',fr:'Championnat'}};
 let game = null;
 const UI = {speed:'normal', pending:null, sel:null, dice:null, toast:'', cur:null, modal:'home', place:null, humans:0, lab:null,
-  setup:{n:3, names:['You','Bot A','Bot B','Bot C','Bot D','Bot E'], types:['human','none','none','none','none','none'], circuit:'classic', circuits:[], preset:'quick', races:1, laps:2}};
+  setup:{n:3, names:[], types:['human','none','none','none','none','none'], circuit:'classic', circuits:[], preset:'quick', races:1, laps:2}};
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const fmt = n => Math.round(n).toLocaleString('en-US');
+// every text of the game is written twice, side by side: L(English, French)
+UI.lang = (() => { try { return localStorage.getItem('crazyracers.lang') === 'fr' ? 'fr' : 'en'; } catch { return 'en'; } })();
+const L = (en, fr) => UI.lang === 'fr' ? fr : en;
+const fmt = n => Math.round(n).toLocaleString(L('en-US', 'fr-FR')).replace(/\u202f/g, '\u00a0');
+const money = n => (n < 0 ? '−' : '') + L('$' + fmt(Math.abs(n)), fmt(Math.abs(n)) + '\u00a0$');
+const plural = n => n === 1 ? '' : 's';
+const defaultName = i => i === 0 ? L('You', 'Joueur') : 'Bot ' + 'ABCDE'[i - 1];
 const sleep = ms => ms > 0 ? new Promise(r => setTimeout(r, ms)) : Promise.resolve();
 const STEP = {slow:420, normal:230, fast:90, instant:0};
 const PAUSE = {slow:1400, normal:800, fast:300, instant:0};
 const seat = p => SEATS[p.id];
 const carSrc = i => `assets/cars/${SEATS[i].n.toLowerCase()}.png`;
-const carIcon = i => `<img class="mini" src="${carSrc(i)}" alt="${SEATS[i].n} car">`;
+const colour = i => L(SEATS[i].n, ['orange','verte','jaune','rouge','bleue','violette'][i]);
+const carIcon = i => `<img class="mini" src="${carSrc(i)}" alt="${L(colour(i) + ' car', 'voiture ' + colour(i))}">`;
 const chipOf = p => carIcon(p.id);
 
 // ---------- sounds ----------
@@ -250,16 +258,16 @@ function audioReady(){
 // the "Test sound" button: plays a dice roll and says what the phone is doing
 async function soundTest(){
   const say = text => { const el = $('soundstatus'); if(el) el.textContent = text; };
-  if(!(window.AudioContext || window.webkitAudioContext)) return say('This browser cannot play the game sounds.');
+  if(!(window.AudioContext || window.webkitAudioContext)) return say(L('This browser cannot play the game sounds.', 'Ce navigateur ne peut pas jouer les sons du jeu.'));
   if(!UI.sound) toggleSound();
-  audioReady(); say('Loading the sound…');
+  audioReady(); say(L('Loading the sound…', 'Chargement du son…'));
   const buffer = await soundFile('dice');
-  if(!buffer) return say('The sound file could not be loaded. Check your connection and tap again.');
+  if(!buffer) return say(L('The sound file could not be loaded. Check your connection and tap again.', 'Le son n’a pas pu être chargé. Vérifiez votre connexion et réessayez.'));
   await Promise.race([AUDIO.ctx.resume().catch(() => {}), sleep(1000)]);
-  if(AUDIO.ctx.state !== 'running') return say(`The browser is blocking sound (${AUDIO.ctx.state}). Tap Test sound again.`);
+  if(AUDIO.ctx.state !== 'running') return say(L(`The browser is blocking sound (${AUDIO.ctx.state}). Tap Test sound again.`, `Le navigateur bloque le son (${AUDIO.ctx.state}). Touchez de nouveau « Tester le son ».`));
   sfx('dice');
-  const mode = navigator.audioSession ? `, phone mode ${navigator.audioSession.type}` : '';
-  say(`Playing a dice roll. If you hear nothing, raise the media volume and check silent mode and Bluetooth. (audio ${AUDIO.ctx.state}${mode})`);
+  const mode = navigator.audioSession ? `, ${L('phone mode', 'mode du téléphone')} ${navigator.audioSession.type}` : '';
+  say(L(`Playing a dice roll. If you hear nothing, raise the media volume and check silent mode and Bluetooth.`, `Lancer de dés en cours. Si vous n’entendez rien, montez le volume et vérifiez le mode silencieux et le Bluetooth.`) + ` (audio ${AUDIO.ctx.state}${mode})`);
 }
 function toggleSound(){
   UI.sound = !UI.sound; try { localStorage.setItem('crazyracers.sound', UI.sound ? 'on' : 'off'); } catch {}
@@ -299,10 +307,15 @@ const sfxFor = (p, key) => { if(!(p.isBot && UI.speed === 'instant')) sfx(key); 
 
 // ---------- board tokens ----------
 // the classic board plus the circuits drawn by tools/make_circuits.js; BOARD is always the one in use
-const TRACKS = {classic:Object.assign({name:'Classic', image:'board.jpg'}, BOARD), ...(window.CIRCUITS || {})};
+const TRACKS = {classic:Object.assign({name:'Classic', nameFr:'Classique', image:'board.jpg', thumb:'assets/thumbs/classic.jpg'}, BOARD), ...(window.CIRCUITS || {})};
+const trackName = t => L(t.name, t.nameFr || t.name);
+const trackImage = t => L(t.image, t.imageFr || t.image);
+const trackThumb = t => L(t.thumb, t.thumbFr || t.thumb);
+const lapCost = t => t.main.reduce((a, c) => a + c.cost, 0);
 function showBoard(track){
   window.BOARD = track;
-  const img = $('boardimg'); img.src = BOARD.image; img.alt = 'Crazy Racers circuit, ' + BOARD.name;
+  const img = $('boardimg'), src = trackImage(track); if(img.getAttribute('src') !== src) img.src = src;
+  img.alt = L('Crazy Racers circuit, ', 'Circuit Crazy Racers, ') + trackName(track);
 }
 function useCircuit(id){ UI.setup.circuit = TRACKS[id] ? id : 'classic'; showBoard(TRACKS[UI.setup.circuit]); }
 const raceCount = () => (PRESETS[UI.setup.preset] || UI.setup).races;
@@ -311,16 +324,76 @@ function raceCircuits(){
   const keys = Object.keys(TRACKS), first = keys.indexOf(UI.setup.circuit), list = UI.setup.circuits;
   return Array.from({length:raceCount()}, (_, i) => list[i] || keys[(first + i) % keys.length]);
 }
-const circuitOptions = chosen => Object.entries(TRACKS).map(([k, t]) => `<option value="${k}" ${chosen === k ? 'selected' : ''}>${t.name}: ${t.main.length} squares, lap cost ${t.main.reduce((a, c) => a + c.cost, 0)}</option>`).join('');
-// in the New game window: one race picks its circuit here, several races pick theirs on the next screen
-const circuitField = () => raceCount() === 1
-  ? `<label class="f" for="circuit">Circuit<select id="circuit">${circuitOptions(UI.setup.circuit)}</select></label>`
-  : `<div class="f"><span>Circuits</span><span class="later">One per race, chosen next</span></div>`;
-const startLabel = () => raceCount() === 1 ? 'Start the race' : 'Next: choose circuits';
+
+// ---------- the game settings window: pictures and numbers to tap ----------
+const ICONS = {
+  race:'<path d="M5 21V4M5 4h13l-3 4.5L18 13H5"/>',
+  lap:'<path d="M20 12a8 8 0 1 1-2.6-5.9M20 3.5V8h-4.5"/>',
+  quick:'<path d="M13 3 5 14h6l-1 7 9-12h-6z"/>',
+  standard:'<path d="M5 21V4M5 4h10l-2 3.5L15 11H5M13 14h6l-1.5 2.5L19 19h-6z"/>',
+  full:'<path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H4.5a3.5 3.5 0 0 0 3.8 4M16 6h3.5a3.5 3.5 0 0 1-3.8 4M12 13v4M8 20h8M10 17h4"/>',
+  custom:'<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2.2"/><circle cx="8" cy="17" r="2.2"/>'
+};
+const icon = k => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICONS[k]}</svg>`;
+const racesWord = n => L('race' + plural(n), 'course' + plural(n)), lapsWord = n => L('lap' + plural(n), 'tour' + plural(n));
+function lengthTiles(){
+  const tile = (key, name, body, about) => `<button type="button" class="choice len" data-act="preset" data-v="${key}" aria-pressed="${UI.setup.preset === key}" aria-label="${name}${about ? ', ' + about : ''}">${icon(key)}<b>${name}</b>${body}</button>`;
+  return Object.entries(PRESETS).map(([k, v]) => tile(k, L(v.en, v.fr), `<span class="nums"><span>${icon('race')}${v.races}</span><span>${icon('lap')}${v.laps}</span></span>`, `${v.races} ${racesWord(v.races)}, ${v.laps} ${lapsWord(v.laps)}`)).join('')
+    + tile('custom', L('Custom', 'Au choix'), `<span class="nums"><span>${icon('race')}?</span><span>${icon('lap')}?</span></span>`);
+}
+function stepper(k, ic, label){
+  const v = UI.setup[k];
+  return `<div class="stepper"><span class="what">${icon(ic)}<label for="${k}">${label}</label></span>
+    <button type="button" data-act="step" data-k="${k}" data-v="-1" aria-label="${L('Fewer', 'Moins')} : ${label}" ${v <= 1 ? 'disabled' : ''}>−</button>
+    <input type="number" id="${k}" min="1" max="${MAX_LENGTH}" step="1" inputmode="numeric" value="${v}">
+    <button type="button" data-act="step" data-k="${k}" data-v="1" aria-label="${L('More', 'Plus')} : ${label}" ${v >= MAX_LENGTH ? 'disabled' : ''}>+</button></div>`;
+}
+const circuitCards = (chosen, act) => Object.entries(TRACKS).map(([k, t]) => `<button type="button" class="choice track" data-act="${act}" data-v="${k}" aria-pressed="${chosen === k}">
+  <img src="${trackThumb(t)}" alt="" width="320" height="258"><b>${trackName(t)}</b><span>${t.main.length} ${L('squares', 'cases')} · ${lapCost(t)} ${L('pts/lap', 'pts/tour')}</span></button>`).join('');
+// one race picks its circuit here; several races pick theirs on the next screen.
+// The hidden tiles keep the same height in both cases, so the Start button never moves away from a click.
+function circuitField(){
+  const one = raceCount() === 1;
+  return `<span class="label">${L('Circuit', 'Circuit')}</span><div class="stack"><div class="choices tracks${one ? '' : ' ghost'}">${circuitCards(UI.setup.circuit, 'circuit')}</div>`
+    + (one ? '' : `<div class="later"><div>${raceCircuits().slice(0, 8).map(k => `<img src="${trackThumb(TRACKS[k])}" alt="">`).join('')}</div><span>${L(`${raceCount()} races: you pick each circuit on the next screen.`, `${raceCount()} courses : vous choisirez chaque circuit à l’écran suivant.`)}</span></div>`) + '</div>';
+}
+const startLabel = () => raceCount() === 1 ? L('Start the race', 'Lancer la course') : L('Next: choose circuits', 'Suivant : les circuits');
+function setupHTML(){
+  const s = UI.setup;
+  return `<div class="scrim"><div class="modal wide setup" role="dialog" aria-modal="true" aria-label="${L('Game settings', 'Réglages de la partie')}">
+    <div class="row head"><h2 class="grow">${L('Game settings', 'Réglages')}</h2><button class="btn alt sm" data-act="soundtest">${L('Test sound', 'Tester le son')}</button><button class="btn alt close" data-act="home" aria-label="${L('Close and go back to the opening page', 'Fermer et revenir à l’accueil')}">✕</button></div>
+    <p class="small" id="soundstatus" role="status"></p>
+    <div class="setupcols">
+      <section><div class="row"><span class="label">${L('Drivers', 'Pilotes')}</span><div class="seg" id="segn">${[2,3,4,5,6].map(n => `<button data-act="setn" data-v="${n}" aria-pressed="${s.n === n}">${n}</button>`).join('')}</div></div>
+        <div class="players">${Array.from({length:s.n}, (_, i) => `<div class="pl">${carIcon(i)}<input type="text" id="nm${i}" value="${esc(s.names[i] || defaultName(i))}" maxlength="14" aria-label="${L('Name of driver', 'Nom du pilote')} ${i + 1}"><select id="ty${i}" aria-label="${L('Type of driver', 'Type de pilote')} ${i + 1}">${TYPES.map(([v, en, fr]) => `<option value="${v}" ${s.types[i] === v ? 'selected' : ''}>${L(en, fr)}</option>`).join('')}</select></div>`).join('')}</div></section>
+      <section><span class="label">${L('Length', 'Durée')}</span><div class="choices lengths" role="group" aria-label="${L('Length', 'Durée')}">${lengthTiles()}</div>
+        <div id="steppers" class="steppers">${s.preset === 'custom' ? stepper('races', 'race', L('Races', 'Courses')) + stepper('laps', 'lap', L('Laps per race', 'Tours par course')) : ''}</div>
+        <div id="circuitfield">${circuitField()}</div></section>
+    </div>
+    <div class="row actions"><button class="btn" data-act="start" id="startbtn">${startLabel()}</button></div></div></div>`;
+}
+// update the length controls where they are, so that the next tap is never lost to a redraw
+function refreshLength(){
+  ['races', 'laps'].forEach(k => { const input = $(k); if(!input) return; input.value = UI.setup[k];
+    document.querySelectorAll(`[data-act=step][data-k=${k}]`).forEach(b => { b.disabled = +b.dataset.v < 0 ? UI.setup[k] <= 1 : UI.setup[k] >= MAX_LENGTH; }); });
+  // redrawn only when it changes
+  const field = $('circuitfield'), html = circuitField(); if(field.dataset.html !== html){ field.innerHTML = html; field.dataset.html = html; }
+  if($('startbtn').textContent !== startLabel()) $('startbtn').textContent = startLabel();
+}
+// several races: tap a race, then the circuit it should use
+function circuitsHTML(){
+  const list = raceCircuits(), sel = Math.min(UI.raceSel || 0, list.length - 1);
+  return `<div class="scrim"><div class="modal wide setup" role="dialog" aria-modal="true" aria-label="${L('Choose the circuits', 'Choisir les circuits')}"><h2>${L('Choose the circuits', 'Choisir les circuits')}</h2>
+    <p class="small">${L('Tap a race, then its circuit. A circuit can be used more than once.', 'Touchez une course, puis son circuit. Un circuit peut servir plusieurs fois.')}</p>
+    <div class="choices races">${list.map((k, i) => `<button type="button" class="choice race" data-act="rcsel" data-v="${i}" aria-pressed="${i === sel}" aria-label="${L('Race', 'Course')} ${i + 1}: ${trackName(TRACKS[k])}"><img src="${trackThumb(TRACKS[k])}" alt=""><b>${i + 1}</b><span>${trackName(TRACKS[k])}</span></button>`).join('')}</div>
+    <span class="label">${L('Circuit for race', 'Circuit de la course')} ${sel + 1}</span>
+    <div class="choices tracks">${circuitCards(list[sel], 'rcpick')}</div>
+    <div class="row actions"><button class="btn" data-act="go" id="gobtn">${L('Start the championship', 'Lancer le championnat')}</button><button class="btn alt" data-act="samecircuit">${L('Use this circuit for all', 'Ce circuit partout')}</button><button class="btn alt" data-act="back">${L('Back', 'Retour')}</button></div></div></div>`;
+}
 const BW = BOARD.w, BH = BOARD.h;   // every board has the same size
 function cellOf(p){ const c = (p.pos.path === 'main' ? BOARD.main : BOARD.pit)[p.pos.idx]; return c; }
 function buildCars(){
-  $('cars').innerHTML = game.G.players.map(p => `<div class="car" id="car${p.id}" title="${esc(p.name)}"><img src="${carSrc(p.id)}" alt="${esc(p.name)}, ${seat(p).n} car"></div>`).join('');
+  $('cars').innerHTML = game.G.players.map(p => `<div class="car" id="car${p.id}" title="${esc(p.name)}"><img src="${carSrc(p.id)}" alt="${esc(p.name)}"></div>`).join('');
 }
 // direction of travel on a square, as a rotation in degrees (the car pictures point up)
 function heading(path, i){
@@ -395,10 +468,10 @@ const hooks = {
     switch(t){
       case 'raceStart': {
         UI.dice = null; UI.cur = null; showBoard(G.board); snapCars();
-        const msg = G.rules.races > 1 ? `Race ${G.race} of ${G.rules.races}: ${BOARD.name}` : '';
+        const msg = G.rules.races > 1 ? L(`Race ${G.race} of ${G.rules.races}: `, `Course ${G.race} sur ${G.rules.races} : `) + trackName(BOARD) : '';
         toast(msg); render(); if(msg){ await sleep(PAUSE[UI.speed] * 1.6); toast(''); }
         break; }
-      case 'trialStart': sfx('grid'); toast('Qualifying lap: first across the line takes pole.'); snapCars(); render(); await sleep(PAUSE[UI.speed]); break;
+      case 'trialStart': sfx('grid'); toast(L('Qualifying lap: first across the line takes pole.', 'Tour de qualification : le premier à l’arrivée prend la pole position.')); snapCars(); render(); await sleep(PAUSE[UI.speed]); break;
       case 'turnStart':
         UI.cur = d.p; UI.dice = null; render();
         if(human && UI.humans > 1 && UI.speed !== 'instant' && !G.trial){ await passModal(d.p); }   // nothing is secret in the qualifying lap
@@ -412,24 +485,24 @@ const hooks = {
         if(d.why !== UI.lastWhy && (d.why === 'bonus' || d.why === 'malus')) sfxFor(d.p, d.why === 'bonus' ? 'bonus' : 'problem');
         if(d.p.pos.path === 'pit' && d.p.pos.idx === 0 && ['step', 'chance'].includes(d.why)) sfxFor(d.p, 'pit');
         UI.lastWhy = d.why; placeCars(); render(); await sleep(STEP[UI.speed]); break;
-      case 'event': toast(d.p.name + ': ' + d.ev.text); render(); await sleep(human ? 1900 : PAUSE[UI.speed] * 1.4); toast(''); break;
-      case 'card': { const ci = cardInfo(d.card); if(d.card.t === 'turbo') sfxFor(d.p, 'turbo'); if(d.card.t === 'prob') sfxFor(d.p, 'problem'); toast(d.p.name + ' plays ' + ci.title + (d.target && d.target !== d.p ? ' on ' + d.target.name : '')); render(); await sleep(PAUSE[UI.speed]); toast(''); break; }
+      case 'event': toast(d.p.name + L(': ', ' : ') + L(d.ev.text, d.ev.fr)); render(); await sleep(human ? 1900 : PAUSE[UI.speed] * 1.4); toast(''); break;
+      case 'card': { const ci = cardInfo(d.card); if(d.card.t === 'turbo') sfxFor(d.p, 'turbo'); if(d.card.t === 'prob') sfxFor(d.p, 'problem'); toast(d.p.name + L(' plays ', ' joue ') + ci.title + (d.target && d.target !== d.p ? L(' on ', ' sur ') + d.target.name : '')); render(); await sleep(PAUSE[UI.speed]); toast(''); break; }
       case 'hire': {
-        const n = d.p.hired, msg = `${d.p.name}: mechanic ${n} joins the team` + (n === 3 ? '. Orange die unlocked!' : n === 5 ? '. Green die unlocked!' : '');
+        const n = d.p.hired, msg = L(`${d.p.name}: mechanic ${n} joins the team`, `${d.p.name} : le Mécano ${n} rejoint l’équipe`) + (n === 3 ? L('. Orange die unlocked!', '. Dé Orange débloqué !') : n === 5 ? L('. Green die unlocked!', '. Dé Vert débloqué !') : '');
         sfxFor(d.p, 'hire'); toast(msg, `assets/mechanics/${n}.png`); setTimeout(() => { if(UI.toast === msg) toast(''); }, 2000);
         render(); await sleep(PAUSE[UI.speed] / 2); break; }
       case 'draw': case 'sponsorBuy': render(); await sleep(PAUSE[UI.speed] / 4); break;
-      case 'bankrupt': toast(d.p.name + ' is bankrupt and out of the race.'); placeCars(); render(); await sleep(PAUSE[UI.speed] * 1.5); toast(''); break;
-      case 'finish': sfxFor(d.p, 'finish'); toast(d.p.name + ' takes the chequered flag!'); render(); await sleep(PAUSE[UI.speed] * 1.4); toast(''); break;
-      case 'grid': UI.gridWait = true; sfx('go'); snapCars(); toast((G.race > 1 ? 'Grid from the last race: ' : 'Grid: ') + d.grid.map((p, i) => (i + 1) + '. ' + p.name).join('   ')); render(); await sleep(PAUSE[UI.speed] * 2.2); toast(''); break;
+      case 'bankrupt': toast(d.p.name + L(' is bankrupt and out of the race.', ' : faillite, hors de la course.')); placeCars(); render(); await sleep(PAUSE[UI.speed] * 1.5); toast(''); break;
+      case 'finish': sfxFor(d.p, 'finish'); toast(d.p.name + L(' takes the chequered flag!', ' : drapeau à damier !')); render(); await sleep(PAUSE[UI.speed] * 1.4); toast(''); break;
+      case 'grid': UI.gridWait = true; sfx('go'); snapCars(); toast((G.race > 1 ? L('Grid from the last race: ', 'Grille de la dernière course : ') : L('Grid: ', 'Grille : ')) + d.grid.map((p, i) => (i + 1) + '. ' + p.name).join('   ')); render(); await sleep(PAUSE[UI.speed] * 2.2); toast(''); break;
       case 'sponsorsPlaced': render(); break;
       case 'tieRoll': {
-        sfx('dice'); toast(`Tie for place ${d.place + 1}! Dice roll: ` + d.rolls.map(r => `${r.p.name} ${r.dice[0].v} + ${r.dice[1].v} = ${r.sum}`).join('  ·  ')); render();
+        sfx('dice'); toast(L(`Tie for place ${d.place + 1}! Dice roll: `, `Égalité pour la place ${d.place + 1} ! Lancer de dés : `) + d.rolls.map(r => `${r.p.name} ${r.dice[0].v} + ${r.dice[1].v} = ${r.sum}`).join('  ·  ')); render();
         const mine = d.rolls.some(r => !r.p.isBot);   // leave a person time to read it, even at Instant speed
         await sleep(mine ? Math.max(3000, PAUSE[UI.speed] * 2) : PAUSE[UI.speed] * 2); toast(''); break; }
-      case 'raceGo': UI.cur = null; render(); toast('Lights out!'); await sleep(PAUSE[UI.speed]); toast(''); break;
+      case 'raceGo': UI.cur = null; render(); toast(L('Lights out!', 'C’est parti !')); await sleep(PAUSE[UI.speed]); toast(''); break;
       case 'turnEnd': placeCars(); break;
-      case 'raceEnd': await new Promise(res => { UI.modal = {type:'result', res, rows:d.res, last: G.race >= G.rules.races, next: UI.boards[G.race % UI.boards.length].name}; render(); }); break;
+      case 'raceEnd': await new Promise(res => { UI.modal = {type:'result', res, rows:d.res, last: G.race >= G.rules.races, next: trackName(UI.boards[G.race % UI.boards.length])}; render(); }); break;
     }
   }
 };
@@ -438,57 +511,69 @@ function passModal(p){
 }
 
 // ---------- rendering ----------
-function laps(p){ const G = game.G; if(G.phase !== 'race' && G.phase !== 'result') return G.phase === 'trial' ? (p.crossings >= 1 ? 'Lap 1' : 'Grid') : 'Grid'; return p.finished ? 'Finished' : p.crossings < 1 ? 'Grid' : 'Lap ' + Math.min(p.crossings, G.rules.laps) + '/' + G.rules.laps; }
+function laps(p){
+  const G = game.G, grid = L('Grid', 'Grille');
+  if(G.phase !== 'race' && G.phase !== 'result') return G.phase === 'trial' && p.crossings >= 1 ? L('Lap 1', 'Tour 1') : grid;
+  return p.finished ? L('Finished', 'Arrivé') : p.crossings < 1 ? grid : L('Lap ', 'Tour ') + Math.min(p.crossings, G.rules.laps) + '/' + G.rules.laps;
+}
+const SPEEDS = {slow:['Slow','Lente'], normal:['Normal','Normale'], fast:['Fast','Rapide'], instant:['Instant','Instantanée']};
+const speedName = k => L(...SPEEDS[k]);
 function renderStrip(){
   const G = game && game.G;
   if(!G){ $('strip').innerHTML = ''; return; }
-  const ph = {trial:'Qualifying lap', grid:'Grid', sponsors:'Sponsors', race:'Race', result:'Result', done:'Championship over'}[G.phase] || '';
-  const html = `<span class="tag">${BOARD.name}</span><span class="tag hot">Race ${G.race}/${G.rules.races}</span><span class="tag">${ph}${G.phase === 'race' ? ' · round ' + G.round : ''}</span>
-    <label class="small" for="speed">Speed</label><select id="speed" style="width:auto">${Object.keys(STEP).map(k => `<option value="${k}" ${UI.speed === k ? 'selected' : ''}>${k[0].toUpperCase() + k.slice(1)}</option>`).join('')}</select>
-    <button class="btn alt sm" data-act="rules" lang="${UI.lang}">${HOME[UI.lang].rules}</button>
-    <button class="btn alt sm" data-act="sound" aria-pressed="${UI.sound}">Sound ${UI.sound ? 'on' : 'off'}</button>
-    <button class="btn alt sm" data-act="menu">New game</button>`;
+  const ph = {trial:L('Qualifying lap', 'Qualification'), grid:L('Grid', 'Grille'), sponsors:'Sponsors', race:L('Race', 'Course'), result:L('Result', 'Résultat'), done:L('Championship over', 'Championnat terminé')}[G.phase] || '';
+  const html = `<span class="tag">${trackName(BOARD)}</span><span class="tag hot">${L('Race', 'Course')} ${G.race}/${G.rules.races}</span><span class="tag">${ph}${G.phase === 'race' ? L(' · round ', ' · manche ') + G.round : ''}</span>
+    <label class="small" for="speed">${L('Speed', 'Vitesse')}</label><select id="speed" style="width:auto" aria-label="${L('Speed', 'Vitesse')}">${Object.keys(STEP).map(k => `<option value="${k}" ${UI.speed === k ? 'selected' : ''}>${speedName(k)}</option>`).join('')}</select>
+    <button class="btn alt sm" data-act="rules">${L('Rules', 'Règles')}</button>
+    <button class="btn alt sm" data-act="sound" aria-pressed="${UI.sound}">${UI.sound ? L('Sound on', 'Son activé') : L('Sound off', 'Son coupé')}</button>
+    <button class="btn alt sm" data-act="menu">${L('New game', 'Nouvelle partie')}</button>`;
   // redrawn only when something changed: replacing the buttons on every move would swallow clicks
   const el = $('strip'); if(el.dataset.html !== html || !el.firstChild){ el.innerHTML = html; el.dataset.html = html; }
 }
-const dieName = {white:'White', red:'Red', orange:'Orange', green:'Green'};
+const dieName = k => ({white:L('White', 'Blanc'), red:L('Red', 'Rouge'), orange:'Orange', green:L('Green', 'Vert')})[k];
+const PROBLEMS = {tire:['Worn tyre','Pneu usé','worn tyre','le pneu'], engine:['Engine','Moteur','engine','le moteur'], gear:['Gearbox','Boîte','gearbox','la boîte']};
+const problemName = k => L(PROBLEMS[k][0], PROBLEMS[k][1]);
+const fixLabel = k => L('Fix ' + PROBLEMS[k][2], 'Réparer ' + PROBLEMS[k][3]);
 function playerCard(p){
-  const G = game.G, R = G.rules;
   const second = p.hired >= 5 ? 'green' : p.hired >= 3 ? 'orange' : 'red';
   const mods = p.mods.reduce((s, m) => s + m.n, 0);
-  return `<section class="card" aria-label="Current driver"><h2>${chipOf(p)}<span>${esc(p.name)}</span>${p.isBot ? '<span class="chip">bot</span>' : ''}<span class="chip" style="margin-left:auto">${laps(p)}</span></h2>
-  <div class="grid2"><div class="stat"><span>Cash</span><b>$${fmt(p.cash)}</b></div><div class="stat"><span>Points</span><b>${p.points}</b></div>
-  <div class="stat"><span>Dice</span><b>${p.problems.length ? '' : 'W + '}${dieName[second][0]}</b></div></div>
+  return `<section class="card" aria-label="${L('Current driver', 'Pilote actif')}"><h2>${chipOf(p)}<span>${esc(p.name)}</span>${p.isBot ? '<span class="chip">bot</span>' : ''}<span class="chip" style="margin-left:auto">${laps(p)}</span></h2>
+  <div class="grid2"><div class="stat"><span>${L('Cash', 'Argent')}</span><b>${money(p.cash)}</b></div><div class="stat"><span>Points</span><b>${p.points}</b></div>
+  <div class="stat"><span>${L('Dice', 'Dés')}</span><b>${p.problems.length ? '' : L('W + ', 'B + ')}${dieName(second)[0]}</b></div></div>
   ${teamHTML(p)}
-  <div class="chips">${p.problems.map(k => `<span class="chip bad">${{tire:'Worn tyre',engine:'Engine',gear:'Gearbox'}[k]}</span>`).join('')}${mods ? `<span class="chip ${mods > 0 ? 'good' : 'bad'}">${mods > 0 ? '+' : ''}${mods} next roll</span>` : ''}${p.sponsorCards ? `<span class="chip">${p.sponsorCards} sponsor card${p.sponsorCards > 1 ? 's' : ''}</span>` : ''}${p.problems.length ? '<span class="chip">no white die</span>' : ''}</div>${UI.dice ? `<div aria-live="polite">${diceHTML()}</div>` : ''}</section>`;
+  <div class="chips">${p.problems.map(k => `<span class="chip bad">${problemName(k)}</span>`).join('')}${mods ? `<span class="chip ${mods > 0 ? 'good' : 'bad'}">${mods > 0 ? '+' : ''}${mods} ${L('next roll', 'prochain lancer')}</span>` : ''}${p.sponsorCards ? `<span class="chip">${p.sponsorCards} ${L('sponsor card' + plural(p.sponsorCards), 'carte' + plural(p.sponsorCards) + ' Sponsor')}</span>` : ''}${p.problems.length ? `<span class="chip">${L('no white die', 'sans dé Blanc')}</span>` : ''}</div>${UI.dice ? `<div aria-live="polite">${diceHTML()}</div>` : ''}</section>`;
 }
 // the driver's team: hired mechanics in colour, the next one is the hire button
 function teamHTML(p){
   const R = game.G.rules, q = UI.pending, canHire = q && q.type === 'card' && q.ctx.p === p;
   const slots = R.meccanos.map((m, i) => {
     const die = i === 2 ? ' orange' : i === 4 ? ' green' : '', pic = `<img src="assets/mechanics/${i + 1}.png" alt="">`;
-    const about = `Mechanic ${i + 1}: $${fmt(m.hire)} to hire, $${fmt(m.salary)} salary per race`, price = '$' + m.hire / 1000 + 'k';
-    if(i === p.hired && canHire) return `<button class="mech${die}" data-act="hire" title="${about}" aria-label="Hire. ${about}" ${p.cash >= m.hire ? '' : 'disabled'}>${pic}<span>Hire ${price}</span></button>`;
-    return `<div class="mech${i < p.hired ? ' in' : ''}${die}" title="${about}">${pic}<span>${i < p.hired ? 'In team' : price}</span></div>`;
+    const about = L(`Mechanic ${i + 1}: ${money(m.hire)} to hire, ${money(m.salary)} salary per race`, `Mécano ${i + 1} : recrutement ${money(m.hire)}, salaire ${money(m.salary)} par course`), price = L('$' + m.hire / 1000 + 'k', m.hire / 1000 + 'k $');
+    if(i === p.hired && canHire) return `<button class="mech${die}" data-act="hire" title="${about}" aria-label="${L('Hire', 'Recruter')}. ${about}" ${p.cash >= m.hire ? '' : 'disabled'}>${pic}<span>${L('Hire ', '+ ')}${price}</span></button>`;
+    return `<div class="mech${i < p.hired ? ' in' : ''}${die}" title="${about}">${pic}<span>${i < p.hired ? L('In team', 'Recruté') : price}</span></div>`;
   }).join('');
-  const next = R.meccanos[p.hired], need = p.hired < 3 ? 3 - p.hired : 5 - p.hired;
-  const note = next ? `Next: $${fmt(next.hire)}, salary $${fmt(next.salary)} per race. ${need} more for the ${p.hired < 3 ? 'Orange' : 'Green'} die.` : 'Full team: you roll the Green die.';
-  return `<div class="team" role="group" aria-label="Team of mechanics">${slots}</div><p class="small teamnote">${note}</p>`;
+  const next = R.meccanos[p.hired], need = p.hired < 3 ? 3 - p.hired : 5 - p.hired, die = dieName(p.hired < 3 ? 'orange' : 'green');
+  const note = next ? L(`Next: ${money(next.hire)}, salary ${money(next.salary)} per race. ${need} more for the ${die} die.`, `Prochain : ${money(next.hire)}, salaire ${money(next.salary)} par course. Encore ${need} pour le dé ${die}.`) : L('Full team: you roll the Green die.', 'Équipe complète : vous lancez le dé Vert.');
+  return `<div class="team" role="group" aria-label="${L('Team of mechanics', 'Équipe de Mécanos')}">${slots}</div><p class="small teamnote">${note}</p>`;
 }
 function diceHTML(){
   const d = UI.dice; if(!d) return '';
-  return `<div class="row"><div class="dice">${d.list.map(x => `<div class="die ${x.k}" title="${dieName[x.k]} die">${x.v}</div>`).join('')}</div>
-   <div class="grow"><b class="num" style="font:700 22px var(--display)">${d.trial ? d.sum + ' squares' : d.cap + ' movement points'}</b><div class="small">${d.bonus ? 'Dice ' + d.sum + ' ' + (d.bonus > 0 ? '+' : '') + d.bonus + ' from cards/events' : d.trial ? 'Qualifying lap: only the dice move the cars' : 'Each square costs 1 to 3 points'}</div></div></div>`;
+  const headline = d.trial ? `${d.sum} ${L('squares', 'cases')}` : `${d.cap} ${L('movement point' + plural(d.cap), 'point' + plural(d.cap) + ' de déplacement')}`;
+  const detail = d.bonus ? L('Dice ', 'Dés ') + d.sum + ' ' + (d.bonus > 0 ? '+' : '') + d.bonus + L(' from cards/events', ' (cartes et événements)')
+    : d.trial ? L('Qualifying lap: only the dice move the cars', 'Qualification : seuls les dés font avancer') : L('Each square costs 1 to 3 points', 'Chaque case coûte de 1 à 3 points');
+  return `<div class="row"><div class="dice">${d.list.map(x => `<div class="die ${x.k}" title="${L(dieName(x.k) + ' die', 'Dé ' + dieName(x.k))}">${x.v}</div>`).join('')}</div>
+   <div class="grow"><b class="num" style="font:700 22px var(--display)">${headline}</b><div class="small">${detail}</div></div></div>`;
 }
+const youMark = () => L(' (you)', ' (vous)');
 function targetChips(p, c, i){
   const G = game.G;
   const list = G.players.filter(q => !q.bankrupt && !q.finished && (c.t === 'prob' ? q !== p && !q.problems.includes(c.k) : true));
-  if(!list.length) return '<p class="small">No valid target.</p>';
-  return `<p class="small">Choose the target:</p><div class="chips">${list.map(q => `<button class="btn alt sm" data-act="play" data-card="${i}" data-target="${q.id}">${chipOf(q)} ${esc(q.name)}${q === p ? ' (you)' : ''}</button>`).join('')}</div>`;
+  if(!list.length) return `<p class="small">${L('No valid target.', 'Aucune cible possible.')}</p>`;
+  return `<p class="small">${L('Choose the target:', 'Choisissez la cible :')}</p><div class="chips">${list.map(q => `<button class="btn alt sm" data-act="play" data-card="${i}" data-target="${q.id}">${chipOf(q)} ${esc(q.name)}${q === p ? youMark() : ''}</button>`).join('')}</div>`;
 }
 function forkOptions({pts, pitCost, trackCost, canChance}){
-  return {pit: pts >= pitCost ? 'Take the pit lane' : canChance ? 'Pit lane (needs Chance)' : 'Wait here for the pit lane',
-    track: pts >= trackCost ? 'Stay on the track' : 'Track (needs Chance)'};
+  return {pit: pts >= pitCost ? L('Take the pit lane', 'Aller aux stands') : canChance ? L('Pit lane (needs Chance)', 'Stands (carte Chance)') : L('Wait here for the pit lane', 'Attendre pour les stands'),
+    track: pts >= trackCost ? L('Stay on the track', 'Rester sur la piste') : L('Track (needs Chance)', 'Piste (carte Chance)')};
 }
 // the same choice as two buttons placed on the board itself
 function renderFork(){
@@ -496,30 +581,30 @@ function renderFork(){
   if(!q || q.type !== 'pit'){ $('fork').innerHTML = ''; return; }
   const o = forkOptions(q.ctx);
   const mark = (c, act, text, label) => `<button data-act="${act}" aria-label="${label}" title="${label}" style="left:${c.x / BW * 100}%;top:${c.y / BH * 100}%">${text}</button>`;
-  $('fork').innerHTML = mark(BOARD.pit[0], 'yes', 'Pit', o.pit) + mark(BOARD.main[CR.layout(BOARD).entry + 1], 'no', 'Track', o.track);
+  $('fork').innerHTML = mark(BOARD.pit[0], 'yes', L('Pit', 'Stands'), o.pit) + mark(BOARD.main[CR.layout(BOARD).entry + 1], 'no', L('Track', 'Piste'), o.track);
 }
 function actionHTML(){
   const q = UI.pending; if(!q) return '';
   const {G, p} = q.ctx, R = G.rules;
+  const tile = (c, attrs) => { const ci = cardInfo(c); return `<button class="tile ${ci.kind}" ${attrs} title="${ci.desc}"><b>${ci.title}</b><span>${ci.desc}</span></button>`; };
   switch(q.type){
     case 'card': {
       const hand = p.hand.map((c, i) => {
-        const ci = cardInfo(c);
         let ok = q.ctx.canPlay;
         if(c.t === 'fix') ok = ok && p.problems.includes(c.k);
         if(c.t === 'chance') ok = ok && p.problems.length > 0 && p.cash >= R.chanceFixCost;
-        return `<button class="tile ${ci.kind}" data-act="selcard" data-card="${i}" aria-pressed="${UI.sel === i}" title="${ci.desc}" ${ok ? '' : 'disabled'}><b>${ci.title}</b><span>${ci.desc}</span></button>`;
-      }).join('') || '<p class="small">No Race cards in hand.</p>';
+        return tile(c, `data-act="selcard" data-card="${i}" aria-pressed="${UI.sel === i}" ${ok ? '' : 'disabled'}`);
+      }).join('') || `<p class="small">${L('No Race cards in hand.', 'Aucune carte Course en main.')}</p>`;
       let sel = '';
       const about = UI.sel != null && p.hand[UI.sel] ? `<p class="seldesc">${cardInfo(p.hand[UI.sel]).desc}</p>` : '';
       if(UI.sel != null && p.hand[UI.sel]){
         const c = p.hand[UI.sel];
         if(c.t === 'prob' || c.t === 'drive') sel = targetChips(p, c, UI.sel);
-        else if(c.t === 'chance') sel = `<p class="small">Pay $${fmt(R.chanceFixCost)} with this card to remove one problem:</p><div class="chips">${p.problems.map(k => `<button class="btn sm" data-act="play" data-card="${UI.sel}" data-fix="${k}">Fix ${{tire:'worn tyre', engine:'engine', gear:'gearbox'}[k]}</button>`).join('')}</div>`;
-        else sel = `<button class="btn" data-act="play" data-card="${UI.sel}">Play ${cardInfo(c).title}</button>`;
+        else if(c.t === 'chance') sel = `<p class="small">${L(`Pay ${money(R.chanceFixCost)} with this card to remove one problem:`, `Payez ${money(R.chanceFixCost)} avec cette carte pour réparer un problème :`)}</p><div class="chips">${p.problems.map(k => `<button class="btn sm" data-act="play" data-card="${UI.sel}" data-fix="${k}">${fixLabel(k)}</button>`).join('')}</div>`;
+        else sel = `<button class="btn" data-act="play" data-card="${UI.sel}">${L('Play ', 'Jouer : ')}${cardInfo(c).title}</button>`;
       }
-      return `<section class="card"><div class="row"><h2 class="grow">Card phase</h2><button class="btn" data-act="roll">Roll the dice</button></div>
-        <p class="small">${q.ctx.canPlay ? 'You may play one Race card before you roll.' : 'You have played your card for this turn.'}</p>
+      return `<section class="card"><div class="row"><h2 class="grow">${L('Card phase', 'Phase carte')}</h2><button class="btn" data-act="roll">${L('Roll the dice', 'Lancer les dés')}</button></div>
+        <p class="small">${q.ctx.canPlay ? L('You may play one Race card before you roll.', 'Vous pouvez jouer une carte Course avant de lancer les dés.') : L('You have played your card for this turn.', 'Vous avez joué votre carte pour ce tour.')}</p>
         <div class="hand">${hand}</div>${about}${sel}
         </section>`;
     }
@@ -528,27 +613,30 @@ function actionHTML(){
       const T = CR.layout(BOARD), sum = list => list.reduce((t, c) => t + c.cost, 0);
       const whole = sum(BOARD.pit) + BOARD.main[T.exit].cost;
       const track = sum(BOARD.main.slice(T.entry + 1)) + sum(BOARD.main.slice(0, T.exit + 1));
-      return `<section class="card"><h2>Fork: which way?</h2>
-        <p>You have <b>${q.ctx.pts} movement point${q.ctx.pts === 1 ? '' : 's'}</b>. Next square: pit lane ${q.ctx.pitCost}, track ${q.ctx.trackCost}.</p>
-        <p class="small">Entering the pit lane repairs all your car problems at once. Until the two ways meet again, the pit lane costs ${whole} points and the track ${track}.</p>
+      const n = q.ctx.pts;
+      return `<section class="card"><h2>${L('Fork: which way?', 'Bifurcation : par où ?')}</h2>
+        <p>${L(`You have <b>${n} movement point${plural(n)}</b>. Next square: pit lane ${q.ctx.pitCost}, track ${q.ctx.trackCost}.`, `Vous avez <b>${n} point${plural(n)} de déplacement</b>. Case suivante : stands ${q.ctx.pitCost}, piste ${q.ctx.trackCost}.`)}</p>
+        <p class="small">${L(`Entering the pit lane repairs all your car problems at once. Until the two ways meet again, the pit lane costs ${whole} points and the track ${track}.`, `Entrer dans la voie des stands répare aussitôt tous les problèmes. Jusqu’à ce que les deux voies se rejoignent, les stands coûtent ${whole} points et la piste ${track}.`)}</p>
         <div class="row"><button class="btn" data-act="yes">${o.pit}</button><button class="btn alt" data-act="no">${o.track}</button></div></section>`;
     }
-    case 'chance':
-      return `<section class="card"><h2>Use Chance?</h2><p>You have ${q.ctx.pts} point${q.ctx.pts === 1 ? '' : 's'} left and the next square costs ${q.ctx.cost}. A Chance card moves you onto it.</p>
-        <div class="row"><button class="btn" data-act="yes">Use Chance</button><button class="btn alt" data-act="no">Keep it</button></div></section>`;
+    case 'chance': {
+      const n = q.ctx.pts;
+      return `<section class="card"><h2>${L('Use Chance?', 'Carte Chance ?')}</h2><p>${L(`You have ${n} point${plural(n)} left and the next square costs ${q.ctx.cost}. A Chance card moves you onto it.`, `Il vous reste ${n} point${plural(n)} et la case suivante coûte ${q.ctx.cost}. Une carte Chance vous y fait avancer.`)}</p>
+        <div class="row"><button class="btn" data-act="yes">${L('Use Chance', 'Jouer Chance')}</button><button class="btn alt" data-act="no">${L('Keep it', 'La garder')}</button></div></section>`;
+    }
     case 'sponsor':
-      return `<section class="card"><h2>Sponsor square</h2><p>Buy a Sponsor card for $${fmt(R.sponsorCost)}? You place it on a driver before a race and earn when that driver finishes high.</p>
-        <div class="row"><button class="btn" data-act="yes">Buy</button><button class="btn alt" data-act="no">No thanks</button></div></section>`;
+      return `<section class="card"><h2>${L('Sponsor square', 'Case Sponsor')}</h2><p>${L(`Buy a Sponsor card for ${money(R.sponsorCost)}? You place it on a driver before a race and earn when that driver finishes high.`, `Acheter une carte Sponsor pour ${money(R.sponsorCost)} ? Vous la placez sur un pilote avant une course et gagnez de l’argent selon sa place.`)}</p>
+        <div class="row"><button class="btn" data-act="yes">${L('Buy', 'Acheter')}</button><button class="btn alt" data-act="no">${L('No thanks', 'Non merci')}</button></div></section>`;
     case 'discard':
-      return `<section class="card"><h2>Hand limit: ${R.maxHand}</h2><p class="small">Choose a card to discard.</p><div class="hand full">${q.ctx.hand.map((c, i) => `<button class="tile ${cardInfo(c).kind}" data-act="discard" data-card="${i}" title="${cardInfo(c).desc}"><b>${cardInfo(c).title}</b><span>${cardInfo(c).desc}</span></button>`).join('')}</div></section>`;
+      return `<section class="card"><h2>${L('Hand limit: ', 'Limite de cartes : ')}${R.maxHand}</h2><p class="small">${L('Choose a card to discard.', 'Choisissez une carte à défausser.')}</p><div class="hand full">${q.ctx.hand.map((c, i) => tile(c, `data-act="discard" data-card="${i}"`)).join('')}</div></section>`;
     case 'place': {
       const placing = Object.values(UI.place).reduce((a, b) => a + b, 0), left = p.sponsorCards - placing, room = left > 0 && placing < R.sponsorMaxPlaced;
-      return `<section class="card"><h2>Place sponsors</h2><p class="small">${esc(p.name)}: ${left} card${left === 1 ? '' : 's'} in hand, ${placing} of ${R.sponsorMaxPlaced} placed for this race. Max ${R.sponsorMaxPerCar} per car. You earn from the sponsored car's finishing place.</p>
+      return `<section class="card"><h2>${L('Place sponsors', 'Placer les sponsors')}</h2><p class="small">${L(`${esc(p.name)}: ${left} card${plural(left)} in hand, ${placing} of ${R.sponsorMaxPlaced} placed for this race. Max ${R.sponsorMaxPerCar} per car. You earn from the sponsored car's finishing place.`, `${esc(p.name)} : ${left} carte${plural(left)} en main, ${placing} sur ${R.sponsorMaxPlaced} placée${plural(placing)} pour cette course. ${R.sponsorMaxPerCar} au maximum par voiture. Vos gains dépendent de sa place à l’arrivée.`)}</p>
         ${G.players.filter(x => !x.bankrupt).map(x => { const have = G.plots.filter(pl => pl.target === x.id).length + (UI.place[x.id] || 0);
-          return `<div class="row">${chipOf(x)}<span class="grow">${esc(x.name)}${x === p ? ' (you)' : ''}</span><span class="num">${UI.place[x.id] || 0}</span>
-          <button class="btn alt sm" data-act="spm" data-target="${x.id}" aria-label="Remove sponsor from ${esc(x.name)}" ${UI.place[x.id] ? '' : 'disabled'}>−</button>
-          <button class="btn alt sm" data-act="spp" data-target="${x.id}" aria-label="Add sponsor to ${esc(x.name)}" ${room && have < R.sponsorMaxPerCar ? '' : 'disabled'}>+</button></div>`; }).join('')}
-        <button class="btn" data-act="confirmplace">Confirm</button></section>`;
+          return `<div class="row">${chipOf(x)}<span class="grow">${esc(x.name)}${x === p ? youMark() : ''}</span><span class="num">${UI.place[x.id] || 0}</span>
+          <button class="btn alt sm" data-act="spm" data-target="${x.id}" aria-label="${L('Remove sponsor from ', 'Retirer un sponsor à ')}${esc(x.name)}" ${UI.place[x.id] ? '' : 'disabled'}>−</button>
+          <button class="btn alt sm" data-act="spp" data-target="${x.id}" aria-label="${L('Add sponsor to ', 'Ajouter un sponsor à ')}${esc(x.name)}" ${room && have < R.sponsorMaxPerCar ? '' : 'disabled'}>+</button></div>`; }).join('')}
+        <button class="btn" data-act="confirmplace">${L('Confirm', 'Confirmer')}</button></section>`;
     }
   }
   return '';
@@ -556,10 +644,12 @@ function actionHTML(){
 function standingsHTML(){
   const G = game.G;
   const rows = G.players.slice().sort((a, b) => G.phase === 'race' || G.phase === 'result' || G.phase === 'trial' ? (a.bankrupt - b.bankrupt) || (b.finished - a.finished) || game.progress(b) - game.progress(a) : a.id - b.id);
-  return `<section class="card"><h2>Standings</h2><div style="overflow-x:auto"><table><thead><tr><th></th><th>Driver</th><th>Lap</th><th class="r" title="Race cards in hand, and sponsor cards">Cards</th><th class="r">Pts</th><th class="r">Cash</th></tr></thead><tbody>
-    ${rows.map((p, i) => `<tr class="${UI.cur === p ? 'now' : ''}"><td>${chipOf(p)}</td><td class="name" title="${esc(p.name)}">${esc(p.name)}${p.bankrupt ? ' <span class="chip bad">out</span>' : ''}${p.problems.length ? ' <span class="chip bad">!</span>' : ''}${p.hired ? ` <span class="chip">M${p.hired}</span>` : ''}</td><td>${p.bankrupt ? '-' : laps(p).replace('Lap ', '').replace('Finished', 'Done')}</td><td class="r" title="${p.hand.length} race card${p.hand.length === 1 ? '' : 's'}, ${p.sponsorCards} sponsor card${p.sponsorCards === 1 ? '' : 's'}">${p.hand.length}${p.sponsorCards ? ` <span class="chip spons">S${p.sponsorCards}</span>` : ''}</td><td class="r">${p.points}</td><td class="r">$${fmt(p.cash)}</td></tr>`).join('')}
+  const shortLap = p => p.finished && (G.phase === 'race' || G.phase === 'result') ? L('Done', 'Fini') : laps(p).replace(/^(Lap|Tour) /, '');
+  return `<section class="card"><h2>${L('Standings', 'Classement')}</h2><div style="overflow-x:auto"><table><thead><tr><th></th><th>${L('Driver', 'Pilote')}</th><th>${L('Lap', 'Tour')}</th><th class="r" title="${L('Race cards in hand, and sponsor cards', 'Cartes Course en main et cartes Sponsor')}">${L('Cards', 'Cartes')}</th><th class="r">Pts</th><th class="r">${L('Cash', 'Argent')}</th></tr></thead><tbody>
+    ${rows.map(p => `<tr class="${UI.cur === p ? 'now' : ''}"><td>${chipOf(p)}</td><td class="name" title="${esc(p.name)}">${esc(p.name)}${p.bankrupt ? ` <span class="chip bad">${L('out', 'éliminé')}</span>` : ''}${p.problems.length ? ' <span class="chip bad">!</span>' : ''}${p.hired ? ` <span class="chip">M${p.hired}</span>` : ''}</td><td>${p.bankrupt ? '-' : shortLap(p)}</td><td class="r" title="${p.hand.length} ${L('race card' + plural(p.hand.length), 'carte' + plural(p.hand.length) + ' Course')}, ${p.sponsorCards} ${L('sponsor card' + plural(p.sponsorCards), 'carte' + plural(p.sponsorCards) + ' Sponsor')}">${p.hand.length}${p.sponsorCards ? ` <span class="chip spons">S${p.sponsorCards}</span>` : ''}</td><td class="r">${p.points}</td><td class="r">${money(p.cash)}</td></tr>`).join('')}
     </tbody></table></div></section>`;
 }
+const finalTurnNote = () => L('Final turn: a car finished in this round. Cross the line and go farther than it to get ahead.', 'Dernier tour de jeu : une voiture est arrivée pendant cette manche. Franchissez la ligne plus loin qu’elle pour passer devant.');
 function render(){
   renderStrip(); renderFork();
   const side = $('side');
@@ -569,13 +659,13 @@ function render(){
   let html = '';
   if(p){ html += playerCard(p); }
   if(p && !p.isBot && G.phase === 'race' && !p.finished && G.players.every(q => q === p || q.finished || q.bankrupt))
-    html += '<p class="notice">Final turn: a car finished in this round. Cross the line and go farther than it to get ahead.</p>';
+    html += `<p class="notice">${finalTurnNote()}</p>`;
   html += actionHTML();
-  if(!UI.pending && p && p.isBot && G.phase !== 'done') html += `<p class="small">${esc(p.name)} is driving…</p>`;
+  if(!UI.pending && p && p.isBot && G.phase !== 'done') html += `<p class="small">${esc(p.name)} ${L('is driving…', 'joue…')}</p>`;
   const turnHTML = html;
   html = standingsHTML();
   const last = G.log.slice(-7);
-  html += `<section class="card logcard"><h2>Race log</h2><div class="log" id="log" aria-live="polite">${last.map(l => `<div>${esc(l)}</div>`).join('')}</div></section>`;
+  html += `<section class="card logcard"><h2>${L('Race log', 'Journal de course')}</h2><div class="log" id="log" aria-live="polite">${last.map(l => `<div>${esc(l)}</div>`).join('')}</div></section>`;
   side.innerHTML = `<div class="cols"><div class="col turn">${turnHTML}</div><div class="col info">${html}</div></div>`;
   side.querySelectorAll('.cols,.col').forEach((el, i) => { el.scrollTop = scrolls[i] || 0; });
   const lc = side.querySelector('.logcard'); lc.style.visibility = lc.clientHeight < 56 ? 'hidden' : '';
@@ -584,7 +674,6 @@ function render(){
 }
 
 // ---------- opening page ----------
-UI.lang = (() => { try { return localStorage.getItem('crazyracers.lang') === 'fr' ? 'fr' : 'en'; } catch { return 'en'; } })();
 const HOME = {
   en: {play:'Play', rules:'Rules', soundOn:'Sound on', soundOff:'Sound off', lab:'Balance lab', language:'Language',
     car:'Car art designed by', mech:'mechanic art designed by'},
@@ -608,38 +697,23 @@ function renderModal(){
   if(m === 'home'){
     el.innerHTML = homeHTML(); const b = $('play'); if(b) b.focus({preventScroll:true});
   } else if(m === 'setup'){
-    const s = UI.setup;
-    el.innerHTML = `<div class="scrim"><div class="modal wide" role="dialog" aria-modal="true" aria-label="New game">
-      <div class="row"><h2 class="grow">Game settings</h2><button class="btn alt close" data-act="home" aria-label="Close and go back to the opening page">✕</button></div>
-      <div class="row"><span>Drivers</span><div class="seg" id="segn">${[2,3,4,5,6].map(n => `<button data-act="setn" data-v="${n}" aria-pressed="${s.n === n}">${n}</button>`).join('')}</div></div>
-      <div class="players">${Array.from({length:s.n}, (_, i) => `<div class="pl">${carIcon(i)}<input type="text" id="nm${i}" value="${esc(s.names[i])}" maxlength="14" aria-label="Name of ${SEATS[i].n} driver"><select id="ty${i}" aria-label="Type of ${SEATS[i].n} driver">${TYPES.map(([v, l]) => `<option value="${v}" ${s.types[i] === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>`).join('')}</div>
-      <div class="fields"><div id="circuitfield" class="fieldbox">${circuitField()}</div>
-      <label class="f" for="preset">Length<select id="preset">${Object.entries(PRESETS).map(([k, v]) => `<option value="${k}" ${s.preset === k ? 'selected' : ''}>${v.label}</option>`).join('')}<option value="custom" ${s.preset === 'custom' ? 'selected' : ''}>Custom: choose races and laps</option></select></label>
-      ${s.preset === 'custom' ? [['races', 'Races'], ['laps', 'Laps per race']].map(([k, label]) => `<label class="f" for="${k}">${label} (1 to ${MAX_LENGTH})<input type="number" id="${k}" min="1" max="${MAX_LENGTH}" step="1" inputmode="numeric" value="${s[k]}"></label>`).join('') : ''}</div>
-      <div class="row soundrow"><button class="btn alt sm" data-act="soundtest">Test sound</button><span class="small grow" id="soundstatus" role="status"></span></div>
-      <div class="row actions"><button class="btn" data-act="start" id="startbtn">${startLabel()}</button></div></div></div>`;
+    el.innerHTML = setupHTML();
   } else if(m.type === 'pass'){
-    el.innerHTML = `<div class="scrim"><div class="modal" role="dialog" aria-modal="true"><h2>${chipOf(m.p)} ${esc(m.p.name)}, you're up</h2><p>Pass the device, then tap when only you can see the screen. Your hand is shown after this.</p><button class="btn" data-act="passok" id="passok">I'm ready</button></div></div>`;
+    el.innerHTML = `<div class="scrim"><div class="modal" role="dialog" aria-modal="true"><h2>${chipOf(m.p)} ${esc(m.p.name)}, ${L('you’re up', 'à vous')}</h2><p>${L('Pass the device, then tap when only you can see the screen. Your hand is shown after this.', 'Passez l’appareil, puis touchez le bouton quand vous seul voyez l’écran. Vos cartes s’affichent ensuite.')}</p><button class="btn" data-act="passok" id="passok">${L('I’m ready', 'Voir mes cartes')}</button></div></div>`;
     const b = $('passok'); if(b) b.focus();
   } else if(m.type === 'circuits'){
-    const list = raceCircuits();
-    el.innerHTML = `<div class="scrim"><div class="modal wide" role="dialog" aria-modal="true" aria-label="Choose the circuits"><h2>Choose the circuits</h2>
-      <p class="small">${list.length} races: pick a circuit for each one. A circuit can be used more than once.</p>
-      <div class="fields">${list.map((k, i) => `<label class="f" for="rc${i}">Race ${i + 1}<select id="rc${i}">${Object.entries(TRACKS).map(([v, t]) => `<option value="${v}" ${v === k ? 'selected' : ''}>${t.name}</option>`).join('')}</select></label>`).join('')}</div>
-      <p class="small">${Object.values(TRACKS).map(t => `${t.name}: ${t.main.length} squares, lap cost ${t.main.reduce((a, c) => a + c.cost, 0)}`).join(' · ')}</p>
-      <div class="row"><button class="btn" data-act="go" id="gobtn">Start the championship</button><button class="btn alt" data-act="samecircuit">Use race 1's circuit for all</button><button class="btn alt" data-act="back">Back</button></div></div></div>`;
+    el.innerHTML = circuitsHTML();
   } else if(m.type === 'result'){
-    const money = n => (n < 0 ? '−$' : '$') + fmt(Math.abs(n));
-    el.innerHTML = `<div class="scrim"><div class="modal wide" role="dialog" aria-modal="true"><h2>Race ${game.G.race} result: ${esc(BOARD.name)}</h2><div style="overflow-x:auto"><table class="results"><thead><tr><th>#</th><th>Driver</th><th class="r">Points</th><th class="r">Prize</th><th class="r">Sponsors</th><th class="r">Salaries</th><th class="r">Earnings</th><th class="r">Total</th></tr></thead><tbody>
-      ${m.rows.map(r => `<tr><td>${r.rank + 1}</td><td>${chipOf(r.p)} ${esc(r.p.name)}${r.p.bankrupt ? ' (bankrupt)' : ''}</td><td class="r">+${r.pts}</td><td class="r">$${fmt(r.prize)}</td><td class="r">$${fmt(r.sponsor)}</td><td class="r">${money(-r.salary)}${r.dismissed ? `<div class="small">${r.dismissed} dismissed: +$${fmt(r.severance)}</div>` : ''}</td><td class="r"><b>${money(r.prize + r.sponsor + r.severance - r.salary)}</b></td><td class="r"><b>${r.p.points}</b> pts · $${fmt(r.p.cash)}</td></tr>`).join('')}</tbody></table></div>
-      <p class="small">Earnings = prize + sponsor winnings − salaries, plus any severance received. Total is the money you now have.</p>
-      <button class="btn" data-act="resultok" id="resok">${m.last ? 'Final standings' : 'Next race: ' + esc(m.next)}</button></div></div>`;
+    el.innerHTML = `<div class="scrim"><div class="modal wide" role="dialog" aria-modal="true"><h2>${L(`Race ${game.G.race} result`, `Résultat de la course ${game.G.race}`)}${L(': ', ' : ')}${esc(trackName(BOARD))}</h2><div style="overflow-x:auto"><table class="results"><thead><tr><th>#</th><th>${L('Driver', 'Pilote')}</th><th class="r">Points</th><th class="r">${L('Prize', 'Prime')}</th><th class="r">Sponsors</th><th class="r">${L('Salaries', 'Salaires')}</th><th class="r">${L('Earnings', 'Gains')}</th><th class="r">Total</th></tr></thead><tbody>
+      ${m.rows.map(r => `<tr><td>${r.rank + 1}</td><td>${chipOf(r.p)} ${esc(r.p.name)}${r.p.bankrupt ? L(' (bankrupt)', ' (faillite)') : ''}</td><td class="r">+${r.pts}</td><td class="r">${money(r.prize)}</td><td class="r">${money(r.sponsor)}</td><td class="r">${money(-r.salary)}${r.dismissed ? `<div class="small">${r.dismissed} ${L('dismissed', 'licencié' + plural(r.dismissed))}${L(': +', ' : +')}${money(r.severance)}</div>` : ''}</td><td class="r"><b>${money(r.prize + r.sponsor + r.severance - r.salary)}</b></td><td class="r"><b>${r.p.points}</b> pts · ${money(r.p.cash)}</td></tr>`).join('')}</tbody></table></div>
+      <p class="small">${L('Earnings = prize + sponsor winnings − salaries, plus any severance received. Total is the money you now have.', 'Gains = prime + sponsors − salaires, plus les primes de licenciement reçues. Le total est l’argent que vous possédez.')}</p>
+      <button class="btn" data-act="resultok" id="resok">${m.last ? L('Final standings', 'Classement final') : L('Next race: ', 'Course suivante : ') + esc(m.next)}</button></div></div>`;
     const b = $('resok'); if(b) b.focus();
   } else if(m.type === 'final'){
     const f = m.final;
-    el.innerHTML = `<div class="scrim"><div class="modal" role="dialog" aria-modal="true"><h2>${chipOf(f[0])} ${esc(f[0].name)} is world champion</h2><table><thead><tr><th>#</th><th>Driver</th><th class="r">Points</th><th class="r">Wins</th><th class="r">Cash</th></tr></thead><tbody>
-      ${f.map((p, i) => `<tr><td>${i + 1}</td><td>${chipOf(p)} ${esc(p.name)}</td><td class="r">${p.points}</td><td class="r">${p.wins}</td><td class="r">$${fmt(p.cash)}</td></tr>`).join('')}</tbody></table>
-      <div class="row actions"><button class="btn" data-act="menu">New game</button><button class="btn alt" data-act="quit">Quit</button></div></div></div>`;
+    el.innerHTML = `<div class="scrim"><div class="modal" role="dialog" aria-modal="true"><h2>${chipOf(f[0])} ${esc(f[0].name)} ${L('is world champion', 'remporte le championnat')}</h2><table><thead><tr><th>#</th><th>${L('Driver', 'Pilote')}</th><th class="r">Points</th><th class="r">${L('Wins', 'Victoires')}</th><th class="r">${L('Cash', 'Argent')}</th></tr></thead><tbody>
+      ${f.map((p, i) => `<tr><td>${i + 1}</td><td>${chipOf(p)} ${esc(p.name)}</td><td class="r">${p.points}</td><td class="r">${p.wins}</td><td class="r">${money(p.cash)}</td></tr>`).join('')}</tbody></table>
+      <div class="row actions"><button class="btn" data-act="menu">${L('New game', 'Nouvelle partie')}</button><button class="btn alt" data-act="quit">${L('Quit', 'Quitter')}</button></div></div></div>`;
   } else if(m.type === 'lab'){
     el.innerHTML = labHTML();
   }
@@ -652,9 +726,9 @@ function labHTML(){
   const res = L.res ? `<table><thead><tr><th>Strategy</th><th class="r">Seats</th><th class="r">Champion</th><th class="r">Avg points</th><th class="r">Avg cash</th></tr></thead><tbody>
     ${Object.entries(L.res).map(([k, a]) => `<tr><td>${TYPES.find(t => t[0] === k)[1].replace('Bot, ', '')}</td><td class="r">${a.n}</td><td class="r">${(100 * a.champ / L.done).toFixed(1)}%</td><td class="r">${(a.pts / a.n).toFixed(1)}</td><td class="r">$${fmt(a.cash / a.n)}</td></tr>`).join('')}</tbody></table>
     <p class="small">${L.done} championships of ${L.races} races × ${L.laps} laps. Seats rotate between championships. A champion is counted once per championship, so compare the rate with the seat share.</p>` : '';
-  return `<div class="scrim"><div class="modal" role="dialog" aria-modal="true" aria-label="Balance lab"><h2>Balance lab</h2>
+  return `<div class="scrim"><div class="modal" lang="en" role="dialog" aria-modal="true" aria-label="Balance lab"><h2>Balance lab</h2>
     <p class="small">Bots play whole championships on the ${BOARD.name} circuit to test the rules. Change the lineup and see which strategy wins.</p>
-    <div class="fields">${L.strat.map((s, i) => `<label class="f" for="ls${i}">Seat ${i + 1}<select id="ls${i}">${TYPES.slice(1).map(([v, l]) => `<option value="${v}" ${s === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>`).join('')}</div>
+    <div class="fields">${L.strat.map((s, i) => `<label class="f" for="ls${i}">Seat ${i + 1}<select id="ls${i}">${TYPES.slice(1).map(([v, en]) => `<option value="${v}" ${s === v ? 'selected' : ''}>${en}</option>`).join('')}</select></label>`).join('')}</div>
     <div class="row"><label class="f" for="ln">Championships<select id="ln">${[100, 300, 1000].map(n => `<option ${L.n === n ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
     <label class="f" for="lr">Races<select id="lr">${[1, 3, 5, 7].map(n => `<option ${L.races === n ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
     <label class="f" for="ll">Laps<select id="ll">${[2, 3, 5].map(n => `<option ${L.laps === n ? 'selected' : ''}>${n}</option>`).join('')}</select></label></div>
@@ -684,20 +758,10 @@ document.addEventListener('change', e => {
   const t = e.target, s = UI.setup;
   if(t.id === 'speed'){ UI.speed = t.value; return; }
   if(UI.modal === 'setup'){
-    if(t.id.startsWith('nm')) s.names[+t.id.slice(2)] = t.value;
+    if(t.id.startsWith('nm')){ const i = +t.id.slice(2), name = t.value.trim(); s.names[i] = name && name !== defaultName(i) ? name : ''; }
     if(t.id.startsWith('ty')) s.types[+t.id.slice(2)] = t.value;
-    if(t.id === 'circuit') useCircuit(t.value);   // the board behind the window changes at once
-    if(t.id === 'preset'){
-      const from = PRESETS[s.preset]; if(t.value === 'custom' && from){ s.races = from.races; s.laps = from.laps; }   // start from the length just shown
-      s.preset = t.value; renderModal(); $('preset').focus();
-    }
-    // whole numbers within the limits; anything else keeps the previous value
-    if(t.id === 'races' || t.id === 'laps'){ const n = Math.round(+t.value); if(t.value.trim() && Number.isFinite(n)) s[t.id] = Math.min(MAX_LENGTH, Math.max(1, n)); t.value = s[t.id];
-      // update in place: redrawing the whole window here would swallow a click on the start button
-      $('circuitfield').innerHTML = circuitField(); $('startbtn').textContent = startLabel(); }
-  }
-  if(UI.modal && UI.modal.type === 'circuits' && t.id.startsWith('rc')){
-    s.circuits[+t.id.slice(2)] = t.value; showBoard(TRACKS[t.value]);   // preview behind the window
+    // a typed number of races or laps: whole numbers within the limits, anything else keeps the previous value
+    if(t.id === 'races' || t.id === 'laps'){ const n = Math.round(+t.value); if(t.value.trim() && Number.isFinite(n)) s[t.id] = Math.min(MAX_LENGTH, Math.max(1, n)); refreshLength(); }
   }
   if(UI.modal && UI.modal.type === 'lab'){
     if(t.id.startsWith('ls')) LAB.strat[+t.id.slice(2)] = t.value;
@@ -713,9 +777,17 @@ document.addEventListener('click', e => {
     case 'soundtest': soundTest(); break;
     case 'setn': UI.setup.n = +v; renderModal(); break;
     case 'menu': UI.modal = 'setup'; if(UI.pending){ /* abandon the running game */ } game = null; location.hash = ''; resetGame(); break;
-    case 'start': if(raceCount() === 1) startGame(); else { UI.setup.circuits = raceCircuits(); UI.modal = {type:'circuits'}; renderModal(); $('gobtn').focus(); } break;
+    case 'start': if(raceCount() === 1) startGame(); else { UI.setup.circuits = raceCircuits(); UI.raceSel = 0; UI.modal = {type:'circuits'}; renderModal(); $('gobtn').focus({preventScroll:true}); } break;
+    case 'preset': { const s = UI.setup, from = PRESETS[s.preset]; if(v === 'custom' && from){ s.races = from.races; s.laps = from.laps; }   // start from the length just shown
+      s.preset = v; renderModal(); document.querySelector(`[data-act=preset][data-v=${v}]`).focus({preventScroll:true}); break; }
+    case 'step': { const k = b.dataset.k; UI.setup[k] = Math.min(MAX_LENGTH, Math.max(1, UI.setup[k] + +v)); refreshLength(); break; }
+    case 'circuit': useCircuit(v);   // the board behind the window changes at once
+      document.querySelectorAll('[data-act=circuit]').forEach(x => x.setAttribute('aria-pressed', x.dataset.v === v)); break;
+    case 'rcsel': UI.raceSel = +v; showBoard(TRACKS[raceCircuits()[UI.raceSel]]); renderModal(); break;
+    case 'rcpick': { const list = raceCircuits(), i = Math.min(UI.raceSel || 0, list.length - 1); list[i] = v; UI.setup.circuits = list; showBoard(TRACKS[v]);
+      UI.raceSel = Math.min(i + 1, list.length - 1); const box = document.querySelector('.modal'), y = box.scrollTop; renderModal(); document.querySelector('.modal').scrollTop = y; break; }
     case 'go': startGame(); break;
-    case 'samecircuit': UI.setup.circuits = raceCircuits().map((k, i, all) => all[0]); showBoard(TRACKS[UI.setup.circuits[0]]); renderModal(); break;
+    case 'samecircuit': { const list = raceCircuits(), chosen = list[Math.min(UI.raceSel || 0, list.length - 1)]; UI.setup.circuits = list.map(() => chosen); showBoard(TRACKS[chosen]); renderModal(); break; }
     case 'back': useCircuit(UI.setup.circuit); UI.modal = 'setup'; renderModal(); break;
     case 'quit': UI.modal = 'home'; resetGame(); break;
     case 'lab': UI.modal = {type:'lab'}; renderModal(); break;
@@ -729,7 +801,7 @@ document.addEventListener('click', e => {
     case 'play': q.resolve({type:'play', card:idx, target:tg, fix:b.dataset.fix}); break;
     case 'newgame': UI.modal = 'setup'; renderModal(); break;
     case 'home': UI.modal = 'home'; renderModal(); break;
-    case 'lang': UI.lang = v === 'fr' ? 'fr' : 'en'; try { localStorage.setItem('crazyracers.lang', UI.lang); } catch {} renderModal(); break;
+    case 'lang': UI.lang = v === 'fr' ? 'fr' : 'en'; try { localStorage.setItem('crazyracers.lang', UI.lang); } catch {} applyLanguage(); renderModal(); break;
     case 'yes': q.resolve(true); break;
     case 'no': q.resolve(false); break;
     case 'discard': q.resolve(idx); break;
@@ -747,22 +819,32 @@ async function startGame(){
   UI.humans = s.types.slice(0, s.n).filter(t => t === 'human').length;
   const players = Array.from({length:s.n}, (_, i) => {
     const human = s.types[i] === 'human';
-    return {name:(s.names[i] || SEATS[i].n).trim().slice(0, 14) || SEATS[i].n, color:SEATS[i].n, isBot:!human, agent:human ? humanAgent() : makeBot(s.types[i], rng)};
+    return {name:(s.names[i] || defaultName(i)).trim().slice(0, 14), color:SEATS[i].n, isBot:!human, agent:human ? humanAgent() : makeBot(s.types[i], rng)};
   });
   const halt = () => new Promise(() => {});
   const mineOnly = {log(){}, async emit(t, d, G){ if(tok !== runToken) return halt(); await hooks.emit(t, d, G); if(tok !== runToken) return halt(); }};
   UI.gridWait = false; stopSounds();
   UI.boards = (pr.races === 1 ? [s.circuit] : raceCircuits()).map(k => TRACKS[k]);
-  UI.boards.forEach(t => { new Image().src = t.image; });   // fetch this championship's boards early, so changing race is instant
+  UI.boards.forEach(t => { new Image().src = trackImage(t); });   // fetch this championship's boards early, so changing race is instant
   showBoard(UI.boards[0]);
-  game = createGame({boards:UI.boards, rng, hooks:mineOnly, rules:{races:pr.races, laps:pr.laps}, players});
+  game = createGame({boards:UI.boards, rng, lang:UI.lang, hooks:mineOnly, rules:{races:pr.races, laps:pr.laps}, players});
   const mine = game;
   UI.modal = null; UI.cur = null; buildCars(); render();
   try{
     const final = await game.runChampionship();
     if(runToken === tok){ sfx('champion'); UI.modal = {type:'final', final}; render(); }
-  }catch(err){ console.error(err); toast('Something went wrong: ' + err.message); }
+  }catch(err){ console.error(err); toast(L('Something went wrong: ', 'Une erreur est survenue : ') + err.message); }
 }
+// fixed texts of the page, and the board, follow the chosen language
+function applyLanguage(){
+  document.documentElement.lang = UI.lang;
+  const r = $('rotate');
+  r.querySelector('b').textContent = L('Turn your phone upright', 'Tenez votre téléphone droit');
+  r.querySelector('p').textContent = L('Crazy Racers is easiest to play that way.', 'Crazy Racers se joue mieux ainsi.');
+  r.querySelector('button').textContent = L('Play sideways anyway', 'Jouer quand même à l’horizontale');
+  showBoard(TRACKS[UI.setup.circuit]);
+}
+applyLanguage();
 render();
 </script>
 <script src="phone.js"></script>

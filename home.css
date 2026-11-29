@@ -24,3 +24,49 @@
   .home-actions{flex-direction:row;width:min(520px,100%)}
   .home-actions .btn,.home-actions .btn#play{flex:1;min-height:52px;font-size:24px}
 }
+
+/* ---------- game settings: tiles to tap ---------- */
+.modal.setup{width:min(1040px,100%)}
+.setupcols{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.setupcols>section{display:flex;flex-direction:column;gap:7px;min-width:0}
+@media (min-width:880px) and (orientation:landscape){.setupcols{grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:22px}.setupcols .players{grid-template-columns:minmax(0,1fr)}}
+.modal .label{font:700 15px var(--display);text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.modal #soundstatus:empty{display:none}
+.choices{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.choice{position:relative;min-width:0;display:flex;flex-direction:column;align-items:center;gap:3px;background:var(--panel2);border:2px solid var(--line);border-radius:12px;padding:6px 4px;text-align:center;line-height:1.15}
+.choice b{font:700 16px var(--display);text-transform:uppercase;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.choice[aria-pressed="true"]{border-color:var(--flag);background:#383423}
+.choice[aria-pressed="true"]::after{content:"✓";position:absolute;top:-7px;right:-5px;width:22px;height:22px;border-radius:50%;background:var(--flag);color:var(--on-flag);font:bold 14px/22px var(--body)}
+.ic{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+.len>.ic{width:26px;height:26px;color:var(--flag)}
+.len .nums{display:flex;gap:9px;font:800 22px var(--display);font-variant-numeric:tabular-nums}
+.len .nums span{display:flex;align-items:center;gap:2px}
+.len .nums .ic{width:15px;height:15px;color:var(--muted)}
+.steppers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.steppers:empty{display:none}
+.stepper{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:4px;align-items:center;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:5px 6px}
+.stepper .what{grid-column:1/-1;display:flex;justify-content:center;align-items:center;gap:5px;font-size:13px;color:var(--muted)}
+.stepper button{height:44px;border-radius:10px;border:1px solid var(--line);background:var(--panel);font:800 26px/1 var(--display)}
+.stepper button:disabled{opacity:.35;cursor:default}
+.stepper input[type=number]{height:44px;padding:0;text-align:center;font:800 28px var(--display);appearance:textfield;-moz-appearance:textfield}
+.stepper input::-webkit-inner-spin-button,.stepper input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.track img{width:100%;height:auto;aspect-ratio:1600/1291;border-radius:7px;display:block;object-fit:cover}
+.track span{font-size:11px;color:var(--muted)}
+.stack{display:grid;grid-template-columns:minmax(0,1fr)}
+.stack>*{grid-area:1/1}
+.ghost{visibility:hidden}
+.later{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:8px;text-align:center;border:1px dashed var(--line);border-radius:12px;padding:8px}
+.later div{display:flex;flex-wrap:wrap;justify-content:center;gap:6px}
+.later img{width:52px;border-radius:5px}
+.later span{font-size:13px}
+.choices.races{grid-template-columns:repeat(auto-fill,minmax(76px,1fr))}
+.race img{width:100%;aspect-ratio:1600/1291;border-radius:6px;display:block}
+.race b{position:absolute;left:8px;top:8px;min-width:22px;border-radius:6px;background:rgba(10,12,16,.88);font-size:16px;padding:0 4px}
+.race span{font-size:11px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media (max-width:620px){.choices.tracks,.choices.lengths{grid-template-columns:repeat(2,minmax(0,1fr))}.modal.setup .head h2{font-size:24px}.modal.setup .head .btn.sm{font-size:13px;padding:3px 6px}}
+/* French words are longer: keep the top bar on one line on smaller computer screens */
+@media (orientation:landscape) and (max-width:1200px){.top .strip label{display:none}.top .strip{gap:5px}.top .tag{font-size:13px;padding:2px 6px}.top .btn.sm{font-size:13px;padding:3px 6px}.top .logo{font-size:22px}}
+/* phone, circuits screen: the two small buttons share a line so the circuits keep the room */
+body.phone .modal.setup .actions .btn.alt{flex:1 1 0;min-width:0;font-size:16px;padding-left:4px;padding-right:4px}
+/* computer screens: the money box takes the width its amount needs */
+@media (orientation:landscape){body:not(.phone) .grid2{grid-template-columns:repeat(3,auto);gap:4px}body:not(.phone) .stat{padding:3px 4px;gap:3px;justify-content:center}body:not(.phone) .stat span{font-size:10px;letter-spacing:0}body:not(.phone) .stat b{font-size:17px;white-space:nowrap}}

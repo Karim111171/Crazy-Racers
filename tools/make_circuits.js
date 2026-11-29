@@ -4,7 +4,8 @@
 //
 // Input : tools/circuits.json  (for each circuit: points along the middle of the road, in driving order,
 //                               on a 1600 x 1291 board, and the point where the start line crosses)
-// Output: assets/circuits/<id>.jpg  and  circuits.js
+// Output: assets/circuits/<id>.jpg (and <id>-fr.jpg when "nameFr" differs), small pictures in assets/thumbs,
+//         and  circuits.js
 // The grass, card pictures, pond and logos are cut out of board.jpg. Needs a Chromium browser:
 // set CHROME=/path/to/chrome, or install one with "npx playwright install chromium".
 const {spawn} = require('child_process'), fs = require('fs'), os = require('os'), path = require('path');
@@ -261,13 +262,24 @@ function findChrome() {
     const send = (method, params) => new Promise(r => { wait[++id] = r; ws.send(JSON.stringify({id, method, params})); });
     const classic = 'data:image/jpeg;base64,' + fs.readFileSync(path.join(ROOT, 'board.jpg')).toString('base64');
     fs.mkdirSync(path.join(ROOT, 'assets/circuits'), {recursive: true});
+    fs.mkdirSync(path.join(ROOT, 'assets/thumbs'), {recursive: true});
+    const run = async expression => { const r = await send('Runtime.evaluate', {awaitPromise: true, returnByValue: true, expression}); if (r.result.exceptionDetails) throw new Error(r.result.exceptionDetails.exception.description); return r.result.result.value; };
+    // a 320-pixel-wide picture for the circuit buttons
+    const thumb = async (name, jpg) => { const small = await run(`(async () => { const im = new Image(); im.src = 'data:image/jpeg;base64,${jpg}'; await im.decode(); let src = im, w = im.width, h = im.height;
+        while (w > 320) { const nw = Math.max(320, Math.round(w / 2)), nh = Math.round(h * nw / w), c = document.createElement('canvas'); c.width = nw; c.height = nh; const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(src, 0, 0, nw, nh); src = c; w = nw; h = nh; }
+        return src.toDataURL('image/jpeg', .85).split(',')[1]; })()`); fs.writeFileSync(path.join(ROOT, 'assets/thumbs', name + '.jpg'), Buffer.from(small, 'base64')); return `assets/thumbs/${name}.jpg`; };
+    await thumb('classic', fs.readFileSync(path.join(ROOT, 'board.jpg')).toString('base64'));
     const all = {};
     for (const [key, def] of Object.entries(DEFS)) {
-      const r = await send('Runtime.evaluate', {awaitPromise: true, returnByValue: true, expression: `(${draw})(${JSON.stringify(def)}, ${JSON.stringify(classic)})`});
-      if (r.result.exceptionDetails) throw new Error(r.result.exceptionDetails.exception.description);
-      const v = r.result.result.value;
+      const v = await run(`(${draw})(${JSON.stringify(def)}, ${JSON.stringify(classic)})`);
       fs.writeFileSync(path.join(ROOT, 'assets/circuits', key + '.jpg'), Buffer.from(v.jpg, 'base64'));
-      all[key] = {...v.data, image: `assets/circuits/${key}.jpg`};
+      all[key] = {...v.data, nameFr: def.nameFr || def.name, image: `assets/circuits/${key}.jpg`, thumb: await thumb(key, v.jpg)};
+      if (def.nameFr && def.nameFr !== def.name) {           // the same board with its French name painted on it
+        const f = await run(`(${draw})(${JSON.stringify({...def, name: def.nameFr})}, ${JSON.stringify(classic)})`);
+        if (JSON.stringify(f.data.main) !== JSON.stringify(v.data.main)) throw new Error(key + ': the French board has different squares');
+        fs.writeFileSync(path.join(ROOT, 'assets/circuits', key + '-fr.jpg'), Buffer.from(f.jpg, 'base64'));
+        Object.assign(all[key], {imageFr: `assets/circuits/${key}-fr.jpg`, thumbFr: await thumb(key + '-fr', f.jpg)});
+      }
       console.log(key.padEnd(8), JSON.stringify(v.report));
     }
     fs.writeFileSync(path.join(ROOT, 'circuits.js'), '// made by tools/make_circuits.js from tools/circuits.json: edit those, not this file\nglobalThis.CIRCUITS=' + JSON.stringify(all) + ';\n');
