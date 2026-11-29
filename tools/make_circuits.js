@@ -6,6 +6,8 @@
 //                               on a 1600 x 1291 board, and the point where the start line crosses)
 // Output: assets/circuits/<id>.jpg (and <id>-fr.jpg when "nameFr" differs), small pictures in assets/thumbs,
 //         and  circuits.js
+// Options per circuit: "pitSide": -1 puts the pit lane on the left of the driving direction; "bridge": true
+// when the road crosses itself (also writes <id>-bridge.png, the deck that hides the cars underneath).
 // The grass, card pictures, pond and logos are cut out of board.jpg. Needs a Chromium browser:
 // set CHROME=/path/to/chrome, or install one with "npx playwright install chromium".
 const {spawn} = require('child_process'), fs = require('fs'), os = require('os'), path = require('path');
@@ -51,16 +53,37 @@ async function draw(def, classicSrc) {
 
   // ---- squares
   const N = Math.max(36, Math.min(48, Math.round(L / 128))), C = L / N;
+  // "bridge": the road crosses itself once; the part driven later in the lap passes over the earlier one
+  let over = null;
+  if (def.bridge) {
+    const side = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+    for (let s = 0; s < L && !over; s += 6) for (let t = s + 400; t < L - 6; t += 6) {
+      if (L - t + s < 400) continue;
+      const a = at(s), b = at(s + 6), c = at(t), d = at(t + 6);
+      if (side(a, b, c) * side(a, b, d) <= 0 && side(c, d, a) * side(c, d, b) <= 0) { over = {low: s + 3, high: t + 3}; break; }
+    }
+    if (!over) throw new Error(def.name + ': "bridge" is set but the road does not cross itself');
+  }
+  // where each square starts. With a bridge, a square starts exactly at the crossing on both roads,
+  // so that no car stands in the middle of it
+  let B = i => i * C, mid = i => (i + .5) * C;
+  if (over) {
+    const cuts = [0, over.low, over.high, L], len = [0, 1, 2].map(k => cuts[k + 1] - cuts[k]), num = len.map(d => Math.max(1, Math.round(d / C)));
+    while (num[0] + num[1] + num[2] !== N) { const more = num[0] + num[1] + num[2] < N ? 1 : -1;
+      let pick = 0; for (let k = 1; k < 3; k++) if (more * (len[k] / num[k] - len[pick] / num[pick]) > 0) pick = k; num[pick] += more; }
+    const starts = []; num.forEach((n, k) => { for (let j = 0; j < n; j++) starts.push(cuts[k] + len[k] * j / n); }); starts.push(L);
+    B = i => starts[i]; mid = i => (starts[i] + starts[i + 1]) / 2;
+  }
   const main = Array.from({length: N}, (_, i) => {
-    const turn = turnBetween(i * C, (i + 1) * C) * 180 / Math.PI, mid = at((i + .5) * C);
+    const turn = turnBetween(B(i), B(i + 1)) * 180 / Math.PI, centre = at(mid(i));
     return {id: i + 1, turn, cost: Math.abs(turn) < 24 ? 1 : Math.abs(turn) < 62 ? 2 : 3, sym: [],
-      x: +mid[0].toFixed(1), y: +mid[1].toFixed(1), a: +(dir((i + .5) * C) * 180 / Math.PI + 90).toFixed(1)};
+      x: +centre[0].toFixed(1), y: +centre[1].toFixed(1), a: +(dir(mid(i)) * 180 / Math.PI + 90).toFixed(1)};
   });
   const entry = N - 4, exit = 1;
   main[exit].cost = 2;
 
   // ---- pit lane: leaves from the middle of the fork square, runs inside the start straight, rejoins after the line
-  const sFork = (entry + .5) * C - L, sBack = (exit + .5) * C, ramp = .95 * C, side = def.pitSide || 1;
+  const sFork = mid(entry) - L, sBack = mid(exit), ramp = .95 * C, side = def.pitSide || 1;
   const ease = t => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
   const pitOff = s => PITGAP * side * Math.min(ease((s - sFork) / ramp), ease((sBack - s) / ramp));
   const pitAt = s => off(s, pitOff(s));
@@ -130,22 +153,35 @@ async function draw(def, classicSrc) {
   g.lineCap = 'butt';
   const cross = (f, s, half) => { const p = f(s), q = f(s + 5), h = Math.atan2(q[1] - p[1], q[0] - p[0]);
     const x = -Math.sin(h) * half, y = Math.cos(h) * half; line([[p[0] - x, p[1] - y], [p[0] + x, p[1] + y]], 2.5, '#fff'); };
-  for (let i = 1; i < N; i++) cross(at, i * C, ROAD / 2);
+  for (let i = 1; i < N; i++) cross(at, B(i), ROAD / 2);
   for (let i = 1; i < 5; i++) cross(pitAt, p0 + i * PC, PITW / 2);
 
   // start line (chequered) and the staggered grid brackets
   const local = (s, f, draw) => { const p = at(s); g.save(); g.translate(p[0], p[1]); g.rotate(dir(s)); draw(); g.restore(); };
   local(0, at, () => { for (let i = 0; i < 12; i++) for (let j = 0; j < 2; j++) { g.fillStyle = (i + j) % 2 ? '#111' : '#fff'; g.fillRect(-9 + j * 9, -ROAD / 2 + i * ROAD / 12, 9, ROAD / 12); } });
-  for (let k = 1; k <= 3; k++) { const s = L - k * C + C / 2; local(s, at, () => {
-    for (const [fx, y] of [[Math.min(61, C / 2 - 6), -31], [28, 25]]) line([[fx - 11, y - 17], [fx, y - 17], [fx, y + 17], [fx - 11, y + 17]], 3, '#fff'); }); }
+  for (let k = 1; k <= 3; k++) { const s = mid(N - k), half = (B(N - k + 1) - B(N - k)) / 2; local(s, at, () => {
+    for (const [fx, y] of [[Math.min(61, half - 6), -31], [28, 25]]) line([[fx - 11, y - 17], [fx, y - 17], [fx, y + 17], [fx - 11, y + 17]], 3, '#fff'); }); }
+
+  // the bridge: shadow, deck, side rails, then the square lines of the road on top
+  const bridgeHalf = 112;
+  if (over) {
+    const deck = run(at, over.high - bridgeHalf, over.high + bridgeHalf, 4);
+    line(run(at, over.high - bridgeHalf + 12, over.high + bridgeHalf - 12, 4), ROAD + 50, 'rgba(0,0,0,.38)');
+    line(deck, ROAD + 26, '#4c4f55'); line(deck, ROAD + 20, '#dcdcd6'); line(deck, ROAD + 7, '#fff'); line(deck, ROAD, '#5f6065');
+    for (let i = 1; i < N; i++) if (Math.abs(B(i) - over.high) < bridgeHalf) cross(at, B(i), ROAD / 2);
+  }
+  // true for a spot of the lower road that the bridge hides
+  const hidden = p => over && run(at, over.high - bridgeHalf, over.high + bridgeHalf, 8).some(q => Math.hypot(q[0] - p[0], q[1] - p[1]) < ROAD / 2 + 30);
 
   // cost and symbol discs: near the edges, at the start of each square, clear of the middle where cars sit
   const disc = (p, fill, text, ink) => { g.beginPath(); g.arc(p[0], p[1], 13.5, 0, 7); g.fillStyle = fill; g.fill(); g.fillStyle = ink; g.font = 'bold 19px "Rockwell","Roboto Slab","DejaVu Serif",serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, p[0], p[1] + 1); };
   const looks = {course: ['#ee6b25', 'P', '#111'], event: ['#38a6bd', 'P', '#111'], sponsor: ['#f7ea16', 'S', '#111'], bonus: ['#6cbb45', null, '#111'], malus: ['#d71f26', null, '#111']};
   main.forEach((c, i) => {
-    const s0 = i * C, inner = c.turn >= 0 ? 1 : -1;
-    disc(off(s0 + 19 + (i === 0 ? 14 : 0), inner * (ROAD / 2 - 16)), '#fff', String(c.cost), '#111');
-    c.sym.forEach((m, k) => { const [fill, t, ink] = looks[m.t]; disc(off(s0 + 19 + (i === 0 ? 14 : 0) + k * 31, -inner * (ROAD / 2 - 16)), fill, t || String(m.n), ink); });
+    let s0 = B(i); const inner = c.turn >= 0 ? 1 : -1, near = inner * (ROAD / 2 - 16);
+    // a square that starts under the bridge shows its discs at its other end
+    if (over && (B(i) < over.high - bridgeHalf || B(i) > over.high + bridgeHalf) && hidden(off(s0 + 19, near))) s0 = B(i + 1) - 38 - Math.max(0, c.sym.length - 1) * 31;
+    disc(off(s0 + 19 + (i === 0 ? 14 : 0), near), '#fff', String(c.cost), '#111');
+    c.sym.forEach((m, k) => { const [fill, t, ink] = looks[m.t]; disc(off(s0 + 19 + (i === 0 ? 14 : 0) + k * 31, -near), fill, t || String(m.n), ink); });
   });
   pit.forEach((c, i) => { const s = p0 + i * PC + 19, p = pitAt(s), q = pitAt(s + 5), h = Math.atan2(q[1] - p[1], q[0] - p[0]);
     disc([p[0] - Math.sin(h) * side * 14, p[1] + Math.cos(h) * side * 14], '#fff', '2', '#111'); });
@@ -188,7 +224,7 @@ async function draw(def, classicSrc) {
     spots.forEach(([x, y]) => { g.beginPath(); g.arc(x, y, 13, 0, 7); g.lineWidth = 9; g.strokeStyle = '#26262a'; g.stroke(); g.beginPath(); g.arc(x, y, 13, 3.6, 5.2); g.lineWidth = 3; g.strokeStyle = '#55565c'; g.stroke(); reserve(x, y, 20); });
   }
   // the PIT sign beside the fork
-  for (const k of [1.0, 1.35, .6, 1.8]) { const p = off(sFork - C * (k - 1), side * (ROAD / 2 + 52)); if (clear(p[0], p[1]) < ROAD / 2 + 22 || !free(p[0], p[1], 30)) continue;
+  for (const [k, sd] of [1, -1].flatMap(sd => [1.0, 1.35, .6, 1.8, 2.3, 2.8, .2].map(k => [k, sd * side]))) { const p = off(sFork - C * (k - 1), sd * (ROAD / 2 + 52)); if (p[1] > H - 50 || clear(p[0], p[1]) < ROAD / 2 + 22 || !free(p[0], p[1], 30)) continue;
     g.save(); g.translate(p[0], p[1]); g.fillStyle = '#8b8e92'; g.fillRect(-3, 20, 6, 26); g.beginPath(); g.moveTo(0, -34); g.lineTo(30, 22); g.lineTo(-30, 22); g.closePath(); g.fillStyle = '#fff'; g.fill(); g.lineWidth = 6; g.strokeStyle = '#d71f26'; g.stroke(); g.fillStyle = '#111'; g.font = 'bold 17px "DejaVu Sans",Arial,sans-serif'; g.textAlign = 'center'; g.fillText('PIT', 0, 12); g.restore(); reserve(p[0], p[1], 44); break; }
 
   // pictures cut out of the classic board, placed in the biggest empty spaces
@@ -196,8 +232,9 @@ async function draw(def, classicSrc) {
     let found = null, score = -1e9;
     for (let y = h / 2 + 12; y < H - h / 2 - 12; y += 12) for (let x = w / 2 + 12; x < W - w / 2 - 12; x += 12) {
       let room = 1e9;
-      for (const fx of [-.5, -.25, 0, .25, .5]) for (const fy of [-.5, -.25, 0, .25, .5]) { const px = x + fx * w, py = y + fy * h;
-        room = Math.min(room, clear(px, py) - (ROAD / 2 + 28 + margin), ...taken.map(t => Math.hypot(t[0] - px, t[1] - py) - t[2])); }
+      search: for (const fx of [-.5, -.25, 0, .25, .5]) for (const fy of [-.5, -.25, 0, .25, .5]) { const px = x + fx * w, py = y + fy * h;
+        room = Math.min(room, clear(px, py) - (ROAD / 2 + 28 + margin), ...taken.map(t => Math.hypot(t[0] - px, t[1] - py) - t[2]));
+        if (room < 0) break search; }
       if (room < 0) continue;
       const v = Math.min(room, 90) + rnd() * 8;
       if (v > score) { score = v; found = [x, y]; }
@@ -228,14 +265,34 @@ async function draw(def, classicSrc) {
 
   // ---- checks reported back to the script
   let tight = 1e9;
-  for (let s = 0; s < L; s += 12) for (let t = s + 12; t < L; t += 12) { const along = Math.min(t - s, L - t + s); if (along < 330) continue; const a = at(s), b = at(t); tight = Math.min(tight, Math.hypot(a[0] - b[0], a[1] - b[1])); }
+  for (let s = 0; s < L; s += 12) for (let t = s + 12; t < L; t += 12) { const along = Math.min(t - s, L - t + s); if (along < 330) continue; if (over && Math.abs(s - over.low) < 330 && Math.abs(t - over.high) < 330) continue; const a = at(s), b = at(t); tight = Math.min(tight, Math.hypot(a[0] - b[0], a[1] - b[1])); }
   const edge = Math.min(...whole.map(p => Math.min(p[0], W - p[0], p[1], H - p[1])));
   let pitRoom = 1e9;
   for (let s = sFork + ramp; s < sBack - ramp; s += 10) { const a = pitAt(s); for (let t = 0; t < L; t += 10) { const d = ((t - s) % L + L) % L; if (Math.min(d, L - d) < 260) continue; const b = at(t); pitRoom = Math.min(pitRoom, Math.hypot(a[0] - b[0], a[1] - b[1])); } }
   main.forEach(c => delete c.turn);
-  return {data: {name: def.name, w: W, h: H, pitEntry: entry, pitExit: exit, main, pit}, jpg: cv.toDataURL('image/jpeg', .9).split(',')[1],
+  // the deck again on its own (transparent around it): the game lays it over the cars that are underneath
+  let bridge = null;
+  if (over) {
+    // the two squares of the lower road that touch the bridge: their cars stand a bit further from it, to stay visible
+    main.forEach((c, i) => {
+      const before = Math.abs(B(i + 1) - over.low) < 1, after = Math.abs(B(i) - over.low) < 1; if (!before && !after) return;
+      const s = before ? B(i + 1) - .72 * (B(i + 1) - B(i)) : B(i) + .72 * (B(i + 1) - B(i)), p = at(s);
+      Object.assign(c, {under: true, x: +p[0].toFixed(1), y: +p[1].toFixed(1), a: +(dir(s) * 180 / Math.PI + 90).toFixed(1)});
+    });
+    const deck = run(at, over.high - bridgeHalf, over.high + bridgeHalf, 4), pad = ROAD / 2 + 20;
+    const x = Math.floor(Math.min(...deck.map(p => p[0])) - pad), y = Math.floor(Math.min(...deck.map(p => p[1])) - pad);
+    const w = Math.ceil(Math.max(...deck.map(p => p[0])) + pad) - x, h = Math.ceil(Math.max(...deck.map(p => p[1])) + pad) - y;
+    const layer = document.createElement('canvas'); layer.width = w; layer.height = h; const lg = layer.getContext('2d');
+    lg.beginPath(); deck.forEach((p, i) => i ? lg.lineTo(p[0] - x, p[1] - y) : lg.moveTo(p[0] - x, p[1] - y)); lg.lineWidth = ROAD + 26; lg.stroke();
+    lg.globalCompositeOperation = 'source-in'; lg.drawImage(cv, -x, -y);
+    bridge = {x, y, w, h, png: layer.toDataURL('image/png').split(',')[1]};
+  }
+  // how far the nearest car positions of each road are from the crossing
+  const bridgeReport = () => { const x = at(over.high), d = c => Math.round(Math.hypot(c.x - x[0], c.y - x[1])), near = main.map(d).sort((a, b) => a - b);
+    return {at: x.map(Math.round).join(), angle: Math.round(Math.abs(Math.sin(dir(over.high) - dir(over.low))) * 100) / 100, nearestSquares: near.slice(0, 4).join('/')}; };
+  return {bridge, data: {name: def.name, w: W, h: H, pitEntry: entry, pitExit: exit, main, pit}, jpg: cv.toDataURL('image/jpeg', .9).split(',')[1],
     report: {squares: N, squareLength: Math.round(C), lapCost: main.reduce((a, c) => a + c.cost, 0), costs: [1, 2, 3].map(k => main.filter(c => c.cost === k).length).join('/'),
-      closestRoads: Math.round(tight), pitToOtherRoad: Math.round(pitRoom), closestToEdge: Math.round(edge), grandstands: stands}};
+      closestRoads: Math.round(tight), pitToOtherRoad: Math.round(pitRoom), closestToEdge: Math.round(edge), grandstands: stands, ...(over ? {bridge: bridgeReport()} : {})}};
 }
 
 // ------------------------------------------------------------------ the script itself
@@ -274,6 +331,8 @@ function findChrome() {
       const v = await run(`(${draw})(${JSON.stringify(def)}, ${JSON.stringify(classic)})`);
       fs.writeFileSync(path.join(ROOT, 'assets/circuits', key + '.jpg'), Buffer.from(v.jpg, 'base64'));
       all[key] = {...v.data, nameFr: def.nameFr || def.name, image: `assets/circuits/${key}.jpg`, thumb: await thumb(key, v.jpg)};
+      if (v.bridge) { const {png, ...place} = v.bridge; fs.writeFileSync(path.join(ROOT, 'assets/circuits', key + '-bridge.png'), Buffer.from(png, 'base64'));
+        all[key].bridge = {...place, image: `assets/circuits/${key}-bridge.png`}; }
       if (def.nameFr && def.nameFr !== def.name) {           // the same board with its French name painted on it
         const f = await run(`(${draw})(${JSON.stringify({...def, name: def.nameFr})}, ${JSON.stringify(classic)})`);
         if (JSON.stringify(f.data.main) !== JSON.stringify(v.data.main)) throw new Error(key + ': the French board has different squares');

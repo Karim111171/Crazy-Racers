@@ -14,7 +14,7 @@
 - manifest.webmanifest, assets/icons : name and icon when added to a phone's home screen
 - circuits.js, assets/circuits/*.jpg : the extra circuits (made by tools/make_circuits.js, do not edit by hand)
 - docs/regles-du-jeu.html, docs/Regles-du-jeu.pdf : rule book in French, with docs/rules-en.html in English; after editing either run `node tools/make_rules_pdf.js` (updates both PDFs and rules-*.js)
-- tools/circuits.json : the shape of each extra circuit; edit it or add an entry, then run `node tools/make_circuits.js`
+- tools/circuits.json : the shape of each extra circuit; edit it or add an entry, then run `node tools/make_circuits.js` ("bridge": true for a road that crosses itself)
 - tools/sim.js, check.js : headless bot balance simulation and invariants (Node)
 - tools/*.py : scripts used to trace the board from the scan (OpenCV)
 

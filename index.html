@@ -46,6 +46,10 @@ main{min-width:0;min-height:0;container-type:size;display:grid;align-content:cen
 .car img{position:relative;width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 0 .12cqw #fff) drop-shadow(0 .25cqw .3cqw rgba(0,0,0,.6))}
 .car.out{opacity:.4;filter:grayscale(1)}
 .car.now{z-index:3}
+/* where a circuit crosses itself, the deck of the bridge is laid over the cars driving underneath */
+#bridge{position:absolute;z-index:1;height:auto;pointer-events:none}
+#bridge[hidden]{display:none}
+.car.under,.car.under.now{z-index:1}
 .car.now::before{content:"";position:absolute;inset:-.5cqw -.9cqw;border-radius:50%;background:radial-gradient(closest-side,rgba(244,194,13,.95) 55%,rgba(244,194,13,0));animation:pulse 1.1s ease-in-out infinite}
 @keyframes pulse{50%{opacity:.35}}
 @media (prefers-reduced-motion:reduce){.car.now::before{animation:none}.car{transition:none}}
@@ -175,6 +179,7 @@ div.f{display:flex;flex-direction:column;gap:3px;font-size:13px;color:var(--mute
     <div class="boardwrap" id="boardwrap">
       <img id="boardimg" src="board.jpg" alt="Crazy Racers circuit, Classic">
       <div id="cars"></div>
+      <img id="bridge" alt="" hidden>
       <div class="fork" id="fork"></div>
       <div class="toast" id="toast" role="status" hidden></div>
     </div>
@@ -326,6 +331,9 @@ function showBoard(track){
   window.BOARD = track;
   const img = $('boardimg'), src = trackImage(track); if(img.getAttribute('src') !== src) img.src = src;
   img.alt = L('Crazy Racers circuit, ', 'Circuit Crazy Racers, ') + trackName(track);
+  const deck = $('bridge'), d = track.bridge; deck.hidden = !d;
+  if(d){ if(deck.getAttribute('src') !== d.image) deck.src = d.image;
+    Object.assign(deck.style, {left:d.x / track.w * 100 + '%', top:d.y / track.h * 100 + '%', width:d.w / track.w * 100 + '%'}); }
 }
 function useCircuit(id){ UI.setup.circuit = TRACKS[id] ? id : 'classic'; showBoard(TRACKS[UI.setup.circuit]); }
 const raceCount = () => (PRESETS[UI.setup.preset] || UI.setup).races;
@@ -450,6 +458,7 @@ function placeCars(){
     el.style.transform = `rotate(${rot}deg) scale(${size})`;
     el.classList.toggle('out', p.bankrupt);
     el.classList.toggle('now', UI.cur === p && !p.bankrupt);
+    el.classList.toggle('under', !!c.under);
   }));
 }
 function toast(t, picture){ UI.toast = t; const el = $('toast'); el.textContent = t; if(picture){ const im = new Image(); im.src = picture; im.alt = ''; el.prepend(im); } el.hidden = !t; }
@@ -835,7 +844,7 @@ async function startGame(){
   const mineOnly = {log(){}, async emit(t, d, G){ if(tok !== runToken) return halt(); await hooks.emit(t, d, G); if(tok !== runToken) return halt(); }};
   UI.gridWait = false; stopSfx('theme'); stopSounds();
   UI.boards = (pr.races === 1 ? [s.circuit] : raceCircuits()).map(k => TRACKS[k]);
-  UI.boards.forEach(t => { new Image().src = trackImage(t); });   // fetch this championship's boards early, so changing race is instant
+  UI.boards.forEach(t => { new Image().src = trackImage(t); if(t.bridge) new Image().src = t.bridge.image; });   // fetch this championship's boards early, so changing race is instant
   showBoard(UI.boards[0]);
   game = createGame({boards:UI.boards, rng, lang:UI.lang, hooks:mineOnly, rules:{races:pr.races, laps:pr.laps}, players});
   const mine = game;

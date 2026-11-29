@@ -56,6 +56,15 @@
 .stepper input::-webkit-inner-spin-button,.stepper input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
 .track img{width:100%;height:auto;aspect-ratio:1600/1291;border-radius:7px;display:block;object-fit:cover}
 .track span{font-size:11px;color:var(--muted)}
+/* eight circuits in two rows: on computer screens the pictures shrink with the height so the window fits */
+@media (min-width:880px) and (orientation:landscape){
+  .modal.setup .track img{object-fit:contain;max-height:max(46px,calc((100dvh - 410px) / 2))}
+  .setupcols .track img{max-height:max(46px,calc((100dvh - 450px) / 2))}
+  .setup .setupcols:has(.stepper) .track span{display:none}
+  .setup .setupcols:has(.stepper) .track img{max-height:max(40px,calc((100dvh - 505px) / 2))}
+}
+/* phone: four small circuits to a row, picture and name only */
+@media (max-width:620px){.modal.setup .choices.tracks{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.modal.setup .track{padding:4px 2px}.modal.setup .track b{font-size:13px}.modal.setup .track span{display:none}}
 .stack{display:grid;grid-template-columns:minmax(0,1fr)}
 .stack>*{grid-area:1/1}
 .ghost{visibility:hidden}
