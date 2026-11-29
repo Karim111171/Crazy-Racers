@@ -77,6 +77,7 @@ button.mech:disabled{opacity:.5;cursor:default}
 @media (prefers-reduced-motion:reduce){.fork button{animation:none}}
 .boardwrap .toast:has(img){display:flex;align-items:center;gap:1.2cqw;width:max-content;max-width:80%;text-align:left}
 .boardwrap .toast img{width:auto;height:6cqw}
+.soundrow{flex-wrap:nowrap}
 .notice{border:1px solid var(--flag);border-radius:8px;padding:5px 9px;font-size:13px}
 .grid2{display:grid;grid-template-columns:minmax(0,1.4fr) repeat(2,minmax(0,1fr));gap:6px}
 .stat{background:var(--panel2);border-radius:8px;padding:3px 6px;min-width:0}
@@ -217,22 +218,56 @@ const SOUNDS = {
 const AUDIO = {ctx:null, buffers:{}, live:{}, turn:0, played:[]};
 UI.sound = (() => { try { return localStorage.getItem('crazyracers.sound') !== 'off'; } catch { return true; } })();
 function soundFile(file){
-  if(!AUDIO.buffers[file]) AUDIO.buffers[file] = fetch(`assets/sounds/${file}.mp3`).then(r => r.arrayBuffer()).then(b => AUDIO.ctx.decodeAudioData(b)).catch(() => null);
+  if(!AUDIO.buffers[file]) AUDIO.buffers[file] = fetch(`assets/sounds/${file}.mp3`)
+    .then(r => { if(!r.ok) throw new Error('HTTP ' + r.status); return r.arrayBuffer(); })
+    .then(b => new Promise((done, fail) => AUDIO.ctx.decodeAudioData(b, done, fail)))   // this form also works on older iPhones
+    .catch(() => { delete AUDIO.buffers[file]; return null; });                          // try again next time (weak signal)
   return AUDIO.buffers[file];
 }
-// browsers only allow sound after a click, so this runs on the first one
+// An iPhone treats web page sounds like ringtones, silent when the ring switch is off. "playback" makes them
+// behave like a video or music app, so the game is heard. With the game muted, the phone is left as it was.
+function phoneAudioMode(){ try { if(navigator.audioSession) navigator.audioSession.type = UI.sound ? 'playback' : 'auto'; } catch {} }
+// Browsers only allow sound after a tap or click. This runs on every one, because a phone can interrupt
+// sound again later (a call, a locked screen, another app).
 function audioReady(){
-  if(!UI.sound || !window.AudioContext) return;
+  const Context = window.AudioContext || window.webkitAudioContext;
+  if(!UI.sound || !Context) return;
+  phoneAudioMode();
   if(!AUDIO.ctx){
-    AUDIO.ctx = new AudioContext();
-    ['dice', 'driving'].forEach(soundFile);   // the two heard on every turn; the others load when first needed
+    AUDIO.ctx = new Context();
+    Object.values(SOUNDS).forEach(([file]) => soundFile(file));   // all of them now, so none arrives late
   }
-  if(AUDIO.ctx.state === 'suspended') AUDIO.ctx.resume();
+  if(AUDIO.ctx.state !== 'running'){
+    AUDIO.ctx.resume().catch(() => {});
+    // a silent blip started during the tap is what unlocks sound on iPhones
+    const blip = AUDIO.ctx.createBufferSource(); blip.buffer = AUDIO.ctx.createBuffer(1, 1, 22050); blip.connect(AUDIO.ctx.destination); blip.start(0);
+  }
+}
+['touchend', 'click', 'keydown'].forEach(type => document.addEventListener(type, audioReady, {capture:true, passive:true}));
+// the "Test sound" button: plays a dice roll and says what the phone is doing
+async function soundTest(){
+  const say = text => { const el = $('soundstatus'); if(el) el.textContent = text; };
+  if(!(window.AudioContext || window.webkitAudioContext)) return say('This browser cannot play the game sounds.');
+  if(!UI.sound) toggleSound();
+  audioReady(); say('Loading the sound…');
+  const buffer = await soundFile('dice');
+  if(!buffer) return say('The sound file could not be loaded. Check your connection and tap again.');
+  await Promise.race([AUDIO.ctx.resume().catch(() => {}), sleep(1000)]);
+  if(AUDIO.ctx.state !== 'running') return say(`The browser is blocking sound (${AUDIO.ctx.state}). Tap Test sound again.`);
+  sfx('dice');
+  const mode = navigator.audioSession ? `, phone mode ${navigator.audioSession.type}` : '';
+  say(`Playing a dice roll. If you hear nothing, raise the media volume and check silent mode and Bluetooth. (audio ${AUDIO.ctx.state}${mode})`);
+}
+function toggleSound(){
+  UI.sound = !UI.sound; try { localStorage.setItem('crazyracers.sound', UI.sound ? 'on' : 'off'); } catch {}
+  if(UI.sound){ audioReady(); if(UI.gridWait) sfx('go'); else sfx('dice'); } else { stopSounds(); phoneAudioMode(); }
+  renderStrip();
 }
 async function sfx(key){
   if(!UI.sound || !AUDIO.ctx) return;
-  const [file, from, length, volume, loops] = SOUNDS[key], turn = AUDIO.turn;
+  const [file, from, length, volume, loops] = SOUNDS[key], turn = AUDIO.turn, asked = performance.now();
   const buffer = await soundFile(file);
+  if(!loops && performance.now() - asked > 2500) return;   // too late to make sense (slow connection)
   if(!buffer || turn !== AUDIO.turn || (loops && !UI.gridWait)) return;
   if(AUDIO.live[key]) AUDIO.live[key].src.stop();
   const ctx = AUDIO.ctx, src = ctx.createBufferSource(), gain = ctx.createGain(), now = ctx.currentTime;
@@ -557,6 +592,7 @@ function renderModal(){
       <div class="fields"><div id="circuitfield" class="fieldbox">${circuitField()}</div>
       <label class="f" for="preset">Length<select id="preset">${Object.entries(PRESETS).map(([k, v]) => `<option value="${k}" ${s.preset === k ? 'selected' : ''}>${v.label}</option>`).join('')}<option value="custom" ${s.preset === 'custom' ? 'selected' : ''}>Custom: choose races and laps</option></select></label>
       ${s.preset === 'custom' ? [['races', 'Races'], ['laps', 'Laps per race']].map(([k, label]) => `<label class="f" for="${k}">${label} (1 to ${MAX_LENGTH})<input type="number" id="${k}" min="1" max="${MAX_LENGTH}" step="1" inputmode="numeric" value="${s[k]}"></label>`).join('') : ''}</div>
+      <div class="row soundrow"><button class="btn alt sm" data-act="soundtest">Test sound</button><span class="small grow" id="soundstatus" role="status"></span></div>
       <div class="row actions"><button class="btn" data-act="start" id="startbtn">${startLabel()}</button><button class="btn alt" data-act="lab">Balance lab</button></div>
       <p class="small credits">The 16 Event cards and the Course card counts are placeholders until you design them. Car art designed by <a href="http://www.freepik.com">Freepik</a>; mechanic art designed by <a href="http://www.freepik.com">brgfx / Freepik</a>.</p></div></div>`;
   } else if(m.type === 'pass'){
@@ -651,11 +687,11 @@ document.addEventListener('change', e => {
 });
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-act]'); if(!b) return;
-  audioReady();
   const a = b.dataset.act, q = UI.pending, v = b.dataset.v;
   const idx = b.dataset.card != null ? +b.dataset.card : null, tg = b.dataset.target != null ? +b.dataset.target : null;
   switch(a){
-    case 'sound': UI.sound = !UI.sound; try { localStorage.setItem('crazyracers.sound', UI.sound ? 'on' : 'off'); } catch {} if(UI.sound){ audioReady(); if(UI.gridWait) sfx('go'); } else stopSounds(); renderStrip(); break;
+    case 'sound': toggleSound(); break;
+    case 'soundtest': soundTest(); break;
     case 'setn': UI.setup.n = +v; renderModal(); break;
     case 'menu': UI.modal = 'setup'; if(UI.pending){ /* abandon the running game */ } game = null; location.hash = ''; resetGame(); break;
     case 'start': if(raceCount() === 1) startGame(); else { UI.setup.circuits = raceCircuits(); UI.modal = {type:'circuits'}; renderModal(); $('gobtn').focus(); } break;
