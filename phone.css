@@ -117,6 +117,8 @@ body.phone .modal .btn.close{min-height:44px}
 body.phone .modal .actions{position:sticky;bottom:calc(-14px - env(safe-area-inset-bottom));background:var(--panel);margin:auto -14px 0;padding:10px 14px calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--line);order:2}
 body.phone .modal .actions .btn{flex:1 1 100%}
 body.phone .modal>.btn:last-child{margin-top:auto}
+/* keyboard open: the Start button stops floating so that the box being typed in stays visible */
+@media (max-height:500px){body.phone .modal .actions{position:static}}
 .ph-res{background:var(--panel2);border-radius:10px;padding:8px 10px;display:flex;flex-direction:column;gap:4px}
 .ph-res header{display:flex;align-items:center;gap:8px;font:700 19px var(--display);text-transform:uppercase}
 .ph-res header .mini{width:20px;height:28px}
@@ -130,7 +132,7 @@ body.phone .modal>.btn:last-child{margin-top:auto}
 /* ---------- phone held sideways ---------- */
 #rotate{display:none}
 @media (orientation:landscape) and (max-height:500px) and (pointer:coarse){
-  body:not(.keep-sideways) #rotate{display:grid;position:fixed;inset:0;z-index:40;background:var(--asphalt);place-content:center;justify-items:center;gap:14px;padding:20px;text-align:center}
+  body:not(.keep-sideways):not(:has(input:focus)) #rotate{display:grid;position:fixed;inset:0;z-index:40;background:var(--asphalt);place-content:center;justify-items:center;gap:14px;padding:20px;text-align:center}
 }
 #rotate b{font:italic 800 30px var(--display);text-transform:uppercase}
 #rotate .btn{min-height:48px}

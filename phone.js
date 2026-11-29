@@ -256,6 +256,12 @@ const begin = startGame;
 startGame = function(){ PH.zoom = true; PH.sheet = null; PH.manual = null; const run = begin(); stayAwake(); return run; };
 
 // ---------- switch between the two layouts ----------
+// On many phones the on-screen keyboard shortens the page so much that it counts as "held sideways".
+// While someone types, the layout stays as it is: rebuilding it would remove the box and close the keyboard.
+const typing = () => !!document.activeElement && document.activeElement.matches('input[type=text],input[type=number]');
+const follow = () => { if(mq.matches !== PH.on && !typing()) apply(); };
+document.addEventListener('focusout', () => setTimeout(follow, 600));
+window.addEventListener('resize', () => { if(typing()) document.activeElement.scrollIntoView({block:'center'}); });   // show the box above the keyboard
 function apply(){
   PH.on = mq.matches; PH.drawn = {}; PH.sheet = null; PH.manual = null;
   document.body.classList.toggle('phone', PH.on);
@@ -269,6 +275,6 @@ function apply(){
   }
   render();
 }
-mq.addEventListener('change', apply);
+mq.addEventListener('change', follow);
 apply();
 })();
