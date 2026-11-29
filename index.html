@@ -666,11 +666,14 @@ function diceHTML(){
    <div class="grow"><b class="num" style="font:700 22px var(--display)">${headline}</b><div class="small">${detail}</div></div></div>`;
 }
 const youMark = () => L(' (you)', ' (vous)');
+// a problem goes to an opponent who does not have it yet and is not in the pit lane
+const canTarget = (p, c, q) => c.t !== 'prob' || (q !== p && q.pos.path !== 'pit' && !q.problems.includes(c.k));
+const pitNote = (p, c) => c.t === 'prob' && game.G.players.some(q => q !== p && !q.bankrupt && !q.finished && q.pos.path === 'pit') ? L('Cars in the pit lane cannot receive a problem.', 'Une voiture aux stands ne peut pas recevoir de problème.') : '';
 function targetChips(p, c, i){
   const G = game.G;
-  const list = G.players.filter(q => !q.bankrupt && !q.finished && (c.t === 'prob' ? q !== p && !q.problems.includes(c.k) : true));
-  if(!list.length) return `<p class="small">${L('No valid target.', 'Aucune cible possible.')}</p>`;
-  return `<p class="small">${L('Choose the target:', 'Choisissez la cible :')}</p><div class="chips targets">${list.map(q => `<button class="btn alt sm" data-act="play" data-card="${i}" data-target="${q.id}">${chipOf(q)}<span>${esc(q.name)}${q === p ? youMark() : ''}</span></button>`).join('')}</div>`;
+  const list = G.players.filter(q => !q.bankrupt && !q.finished && canTarget(p, c, q)), note = pitNote(p, c);
+  if(!list.length) return `<p class="small">${L('No valid target.', 'Aucune cible possible.')} ${note}</p>`;
+  return `<p class="small">${L('Choose the target:', 'Choisissez la cible :')} ${note}</p><div class="chips targets">${list.map(q => `<button class="btn alt sm" data-act="play" data-card="${i}" data-target="${q.id}">${chipOf(q)}<span>${esc(q.name)}${q === p ? youMark() : ''}</span></button>`).join('')}</div>`;
 }
 function forkOptions({pts, pitCost, trackCost, canChance}){
   return {pit: pts >= pitCost ? L('Take the pit lane', 'Aller aux stands') : canChance ? L('Pit lane (needs Chance)', 'Stands (carte Chance)') : L('Wait here for the pit lane', 'Attendre pour les stands'),
@@ -747,7 +750,7 @@ function standingsHTML(){
   const rows = G.players.slice().sort((a, b) => G.phase === 'race' || G.phase === 'result' || G.phase === 'trial' ? (a.bankrupt - b.bankrupt) || (b.finished - a.finished) || game.progress(b) - game.progress(a) : a.id - b.id);
   const shortLap = p => p.finished && (G.phase === 'race' || G.phase === 'result') ? L('Done', 'Fini') : laps(p).replace(/^(Lap|Tour) /, '');
   return `<section class="card"><h2>${L('Standings', 'Classement')}</h2><div style="overflow-x:auto"><table><thead><tr><th></th><th>${L('Driver', 'Pilote')}</th><th>${L('Lap', 'Tour')}</th><th class="r" title="${L('Race cards in hand, and sponsor cards', 'Cartes Course en main et cartes Sponsor')}">${L('Cards', 'Cartes')}</th><th class="r">Pts</th><th class="r">${L('Cash', 'Argent')}</th></tr></thead><tbody>
-    ${rows.map(p => `<tr class="${UI.cur === p ? 'now' : ''}"><td>${chipOf(p)}</td><td class="name" title="${esc(p.name)}">${esc(p.name)}${p.bankrupt ? ` <span class="chip bad">${L('out', 'éliminé')}</span>` : ''}${p.problems.length ? ' <span class="chip bad">!</span>' : ''}${p.hired ? ` <span class="chip">M${p.hired}</span>` : ''}</td><td>${p.bankrupt ? '-' : shortLap(p)}</td><td class="r" title="${p.hand.length} ${L('race card' + plural(p.hand.length), 'carte' + plural(p.hand.length) + ' Course')}, ${p.sponsorCards} ${L('sponsor card' + plural(p.sponsorCards), 'carte' + plural(p.sponsorCards) + ' Sponsor')}">${p.hand.length}${p.sponsorCards ? ` <span class="chip spons">S${p.sponsorCards}</span>` : ''}</td><td class="r">${p.points}</td><td class="r">${money(p.cash)}</td></tr>`).join('')}
+    ${rows.map(p => `<tr class="${UI.cur === p ? 'now' : ''}"><td>${chipOf(p)}</td><td class="name" title="${esc(p.name)}">${esc(p.name)}${p.bankrupt ? ` <span class="chip bad">${L('out', 'éliminé')}</span>` : ''}${p.problems.length ? ' <span class="chip bad">!</span>' : ''}${p.hired ? ` <span class="chip">M${p.hired}</span>` : ''}</td><td>${p.bankrupt ? '-' : shortLap(p)}</td><td class="r" title="${p.hand.length} ${L('race card' + plural(p.hand.length), 'carte' + plural(p.hand.length) + ' Course')}, ${p.sponsorCards} ${L('sponsor card' + plural(p.sponsorCards), 'carte' + plural(p.sponsorCards) + ' Sponsor')}">${p.sponsorCards ? `<span class="chip spons">S${p.sponsorCards}</span> ` : ''}${p.hand.length}</td><td class="r">${p.points}</td><td class="r">${money(p.cash)}</td></tr>`).join('')}
     </tbody></table></div></section>`;
 }
 function render(){

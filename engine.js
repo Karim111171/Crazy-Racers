@@ -313,7 +313,8 @@ function createGame(opts) {
     const c = p.hand[act.card]; if (!c) return false;
     const tgt = act.target != null ? P[act.target] : null;
     if (c.t === 'prob') {
-      if (!tgt || tgt === p || tgt.bankrupt || tgt.finished || tgt.problems.includes(c.k)) return false;
+      // a car in the pit lane is in the mechanics' hands: no problem can be given to it, so it always leaves repaired
+      if (!tgt || tgt === p || tgt.bankrupt || tgt.finished || tgt.pos.path === 'pit' || tgt.problems.includes(c.k)) return false;
       tgt.problems.push(c.k); await log(say.plays(p.name, cardInfo(c, lang).title, tgt.name));
     } else if (c.t === 'fix') {
       if (!p.problems.includes(c.k)) return false;
@@ -567,7 +568,7 @@ function makeBot(strategy, rng) {
       i = h.findIndex(c => c.t === 'drive' && c.n > 0); if (i >= 0) return {type: 'play', card: i, target: p.id};
       const lead = leader(G, p);
       if (lead) {
-        i = h.findIndex(c => c.t === 'prob' && !lead.problems.includes(c.k)); if (i >= 0) return {type: 'play', card: i, target: lead.id};
+        i = h.findIndex(c => c.t === 'prob' && lead.pos.path !== 'pit' && !lead.problems.includes(c.k)); if (i >= 0) return {type: 'play', card: i, target: lead.id};
         i = h.findIndex(c => c.t === 'drive' && c.n < 0); if (i >= 0) return {type: 'play', card: i, target: lead.id};
       }
       i = h.findIndex(c => c.t === 'chance'); if (i >= 0 && p.problems.length && p.cash >= R.chanceFixCost + 3000) return {type: 'play', card: i};

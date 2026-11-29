@@ -158,8 +158,8 @@ function sheetContent(){
     let act = '';
     if(why) act = `<p class="ph-why">${why}</p>`;
     else if(c.t === 'prob' || c.t === 'drive'){
-      const list = G.players.filter(x => !x.bankrupt && !x.finished && (c.t === 'prob' ? x !== me && !x.problems.includes(c.k) : true));
-      act = list.length ? `<p class="small">${L('Choose the driver:', 'Choisissez le pilote :')}</p><div class="ph-targets">${list.map(x => `<button class="btn alt" data-act="play" data-card="${i}" data-target="${x.id}">${chipOf(x)}${esc(x.name)}${x === me ? youMark() : ''}</button>`).join('')}</div>` : `<p class="ph-why">${L('No driver can receive this card now.', 'Aucun pilote ne peut recevoir cette carte.')}</p>`;
+      const list = G.players.filter(x => !x.bankrupt && !x.finished && canTarget(me, c, x)), note = pitNote(me, c);
+      act = list.length ? `<p class="small">${L('Choose the driver:', 'Choisissez le pilote :')} ${note}</p><div class="ph-targets">${list.map(x => `<button class="btn alt" data-act="play" data-card="${i}" data-target="${x.id}">${chipOf(x)}${esc(x.name)}${x === me ? youMark() : ''}</button>`).join('')}</div>` : `<p class="ph-why">${L('No driver can receive this card now.', 'Aucun pilote ne peut recevoir cette carte.')} ${note}</p>`;
     } else if(c.t === 'chance'){
       act = `<p class="small">${L(`Pay ${money(G.rules.chanceFixCost)} with this card to remove one problem:`, `Payez ${money(G.rules.chanceFixCost)} avec cette carte pour réparer un problème :`)}</p>${me.problems.map(k => `<button class="btn" data-act="play" data-card="${i}" data-fix="${k}">${fixLabel(k)}</button>`).join('')}`;
     } else act = `<button class="btn" data-act="play" data-card="${i}">${L('Play ', 'Jouer : ')}${ci.title}</button>`;
