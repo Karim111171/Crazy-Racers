@@ -8,7 +8,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="assets/icons/icon-192.png">
+<link rel="icon" type="image/png" sizes="32x32" href="assets/icons/icon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="assets/icons/icon-192.png">
 <link rel="apple-touch-icon" href="assets/icons/icon-180.png">
 <title>Crazy Racers</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -33,7 +34,7 @@ h1,h2,h3{font-family:var(--display);margin:0;line-height:1.1;text-wrap:balance}
 .app{height:100vh;height:100dvh;display:grid;grid-template-columns:min(calc((100dvh - 64px) * 1.239),calc(100vw - 394px)) minmax(0,860px);grid-template-rows:40px minmax(0,1fr);justify-content:center;gap:8px 10px;padding:8px 12px}
 .top{grid-column:1/-1;display:flex;align-items:center;gap:14px;justify-content:space-between;min-width:0}
 .logo{font:italic 800 28px var(--display);letter-spacing:.02em;text-transform:uppercase;white-space:nowrap;display:flex;align-items:center;gap:12px}
-.logo i{display:block;width:44px;height:22px;background:conic-gradient(#fff 25%,#111 0 50%,#fff 0 75%,#111 0) 0 0/11px 11px;border:2px solid var(--ink)}
+.logo img{height:38px;width:auto;display:block}
 .strip{display:flex;flex-wrap:wrap;gap:8px;align-items:center;color:var(--muted)}
 .tag{background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:3px 10px;font:600 15px var(--display);letter-spacing:.04em;text-transform:uppercase;color:var(--ink)}
 .tag.hot{background:var(--flag);color:var(--on-flag);border-color:var(--flag)}
@@ -78,6 +79,7 @@ button.mech:disabled{opacity:.5;cursor:default}
 .boardwrap .toast:has(img){display:flex;align-items:center;gap:1.2cqw;width:max-content;max-width:80%;text-align:left}
 .boardwrap .toast img{width:auto;height:6cqw}
 .soundrow{flex-wrap:nowrap}
+.btn.close{min-width:44px;min-height:44px;font-size:20px}
 .notice{border:1px solid var(--flag);border-radius:8px;padding:5px 9px;font-size:13px}
 .grid2{display:grid;grid-template-columns:minmax(0,1.4fr) repeat(2,minmax(0,1fr));gap:6px}
 .stat{background:var(--panel2);border-radius:8px;padding:3px 6px;min-width:0}
@@ -157,15 +159,16 @@ div.f{display:flex;flex-direction:column;gap:3px;font-size:13px;color:var(--mute
 /* short or upright screens: card tiles show the name only; the selected card is described under the hand */
 .seldesc{display:none;font-size:12px;color:var(--muted)}
 @media (max-height:760px),(orientation:portrait){.tile span{display:none}.seldesc{display:block}}
-@media (max-width:620px){.modal{gap:7px}.logo{font-size:20px}.logo i,.strip label{display:none}.strip{gap:5px}.top .tag{font-size:13px;padding:2px 7px}}
+@media (max-width:620px){.modal{gap:7px}.logo{font-size:20px}.logo img,.strip label{display:none}.strip{gap:5px}.top .tag{font-size:13px;padding:2px 7px}}
 </style>
 <link rel="stylesheet" href="phone.css">
 <link rel="stylesheet" href="rules.css">
+<link rel="stylesheet" href="home.css">
 </head>
 <body>
 <div class="app">
   <header class="top">
-    <div class="logo"><i aria-hidden="true"></i>Crazy Racers</div>
+    <div class="logo"><img src="assets/brand/car-small.png" alt="">Crazy Racers</div>
     <div class="strip" id="strip"></div>
   </header>
   <main>
@@ -193,9 +196,9 @@ const SEATS = [
 ];
 const TYPES = [['human','Human'],['none','Bot, no mechanics'],['amateur','Bot, amateur team'],['pro','Bot, pro team']];
 const MAX_LENGTH = 20;   // highest number of races, or of laps, in a custom game
-const PRESETS = {quick:{races:1,laps:2,label:'Quick: 1 race, 2 laps'}, standard:{races:3,laps:3,label:'Standard: 3 races, 3 laps'}, full:{races:7,laps:5,label:'Rule book: 7 races, 5 laps'}};
+const PRESETS = {quick:{races:1,laps:3,label:'Quick: 1 race, 3 laps'}, standard:{races:3,laps:3,label:'Standard: 3 races, 3 laps'}, full:{races:5,laps:3,label:'Championship: 5 races, 3 laps'}};
 let game = null;
-const UI = {speed:'normal', pending:null, sel:null, dice:null, toast:'', cur:null, modal:'setup', place:null, humans:0, lab:null,
+const UI = {speed:'normal', pending:null, sel:null, dice:null, toast:'', cur:null, modal:'home', place:null, humans:0, lab:null,
   setup:{n:3, names:['You','Bot A','Bot B','Bot C','Bot D','Bot E'], types:['human','none','none','none','none','none'], circuit:'classic', circuits:[], preset:'quick', races:1, laps:2}};
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -262,6 +265,7 @@ function toggleSound(){
   UI.sound = !UI.sound; try { localStorage.setItem('crazyracers.sound', UI.sound ? 'on' : 'off'); } catch {}
   if(UI.sound){ audioReady(); if(UI.gridWait) sfx('go'); else sfx('dice'); } else { stopSounds(); phoneAudioMode(); }
   renderStrip();
+  if(UI.modal === 'home') renderModal();
 }
 async function sfx(key){
   if(!UI.sound || !AUDIO.ctx) return;
@@ -312,7 +316,7 @@ const circuitOptions = chosen => Object.entries(TRACKS).map(([k, t]) => `<option
 const circuitField = () => raceCount() === 1
   ? `<label class="f" for="circuit">Circuit<select id="circuit">${circuitOptions(UI.setup.circuit)}</select></label>`
   : `<div class="f"><span>Circuits</span><span class="later">One per race, chosen next</span></div>`;
-const startLabel = () => raceCount() === 1 ? 'Start the championship' : 'Next: choose circuits';
+const startLabel = () => raceCount() === 1 ? 'Start the race' : 'Next: choose circuits';
 const BW = BOARD.w, BH = BOARD.h;   // every board has the same size
 function cellOf(p){ const c = (p.pos.path === 'main' ? BOARD.main : BOARD.pit)[p.pos.idx]; return c; }
 function buildCars(){
@@ -441,7 +445,7 @@ function renderStrip(){
   const ph = {trial:'Qualifying lap', grid:'Grid', sponsors:'Sponsors', race:'Race', result:'Result', done:'Championship over'}[G.phase] || '';
   const html = `<span class="tag">${BOARD.name}</span><span class="tag hot">Race ${G.race}/${G.rules.races}</span><span class="tag">${ph}${G.phase === 'race' ? ' · round ' + G.round : ''}</span>
     <label class="small" for="speed">Speed</label><select id="speed" style="width:auto">${Object.keys(STEP).map(k => `<option value="${k}" ${UI.speed === k ? 'selected' : ''}>${k[0].toUpperCase() + k.slice(1)}</option>`).join('')}</select>
-    <button class="btn alt sm" data-act="rules" lang="fr">Règles</button>
+    <button class="btn alt sm" data-act="rules" lang="${UI.lang}">${HOME[UI.lang].rules}</button>
     <button class="btn alt sm" data-act="sound" aria-pressed="${UI.sound}">Sound ${UI.sound ? 'on' : 'off'}</button>
     <button class="btn alt sm" data-act="menu">New game</button>`;
   // redrawn only when something changed: replacing the buttons on every move would swallow clicks
@@ -505,7 +509,7 @@ function actionHTML(){
         if(c.t === 'fix') ok = ok && p.problems.includes(c.k);
         if(c.t === 'chance') ok = ok && p.problems.length > 0 && p.cash >= R.chanceFixCost;
         return `<button class="tile ${ci.kind}" data-act="selcard" data-card="${i}" aria-pressed="${UI.sel === i}" title="${ci.desc}" ${ok ? '' : 'disabled'}><b>${ci.title}</b><span>${ci.desc}</span></button>`;
-      }).join('') || '<p class="small">No Course cards in hand.</p>';
+      }).join('') || '<p class="small">No Race cards in hand.</p>';
       let sel = '';
       const about = UI.sel != null && p.hand[UI.sel] ? `<p class="seldesc">${cardInfo(p.hand[UI.sel]).desc}</p>` : '';
       if(UI.sel != null && p.hand[UI.sel]){
@@ -515,7 +519,7 @@ function actionHTML(){
         else sel = `<button class="btn" data-act="play" data-card="${UI.sel}">Play ${cardInfo(c).title}</button>`;
       }
       return `<section class="card"><div class="row"><h2 class="grow">Card phase</h2><button class="btn" data-act="roll">Roll the dice</button></div>
-        <p class="small">${q.ctx.canPlay ? 'You may play one Course card before you roll.' : 'You have played your card for this turn.'}</p>
+        <p class="small">${q.ctx.canPlay ? 'You may play one Race card before you roll.' : 'You have played your card for this turn.'}</p>
         <div class="hand">${hand}</div>${about}${sel}
         </section>`;
     }
@@ -579,22 +583,41 @@ function render(){
   placeCars(); renderModal();
 }
 
+// ---------- opening page ----------
+UI.lang = (() => { try { return localStorage.getItem('crazyracers.lang') === 'fr' ? 'fr' : 'en'; } catch { return 'en'; } })();
+const HOME = {
+  en: {play:'Play', rules:'Rules', soundOn:'Sound on', soundOff:'Sound off', lab:'Balance lab', language:'Language',
+    car:'Car art designed by', mech:'mechanic art designed by'},
+  fr: {play:'Jouer', rules:'Règles', soundOn:'Son activé', soundOff:'Son coupé', lab:'Balance lab', language:'Langue',
+    car:'Dessin des voitures :', mech:'dessin des mécanos :'}
+};
+function homeHTML(){
+  const w = HOME[UI.lang];
+  return `<div class="home" lang="${UI.lang}" role="dialog" aria-modal="true" aria-label="Crazy Racers">
+    <div class="home-top"><div class="seg" role="group" aria-label="${w.language}">${[['en', 'English'], ['fr', 'Français']].map(([k, name]) => `<button data-act="lang" data-v="${k}" lang="${k}" aria-pressed="${UI.lang === k}">${name}</button>`).join('')}</div></div>
+    <div class="home-hero"><h1>Crazy Racers</h1><div class="chequer" aria-hidden="true"></div><img src="assets/brand/car.webp" alt="" width="960" height="572"></div>
+    <div class="home-actions"><button class="btn" data-act="newgame" id="play">${w.play}</button><button class="btn alt" data-act="rules">${w.rules}</button></div>
+    <div class="home-foot"><div><button class="link" data-act="sound" aria-pressed="${UI.sound}">${UI.sound ? w.soundOn : w.soundOff}</button><button class="link" data-act="lab" lang="en">${w.lab}</button></div>
+      <p>${w.car} <a href="http://www.freepik.com">Freepik</a> · ${w.mech} <a href="http://www.freepik.com">brgfx / Freepik</a></p></div></div>`;
+}
+
 // ---------- modals ----------
 function renderModal(){
   const m = UI.modal, el = $('modal');
   if(!m){ el.innerHTML = ''; return; }
-  if(m === 'setup'){
+  if(m === 'home'){
+    el.innerHTML = homeHTML(); const b = $('play'); if(b) b.focus({preventScroll:true});
+  } else if(m === 'setup'){
     const s = UI.setup;
     el.innerHTML = `<div class="scrim"><div class="modal wide" role="dialog" aria-modal="true" aria-label="New game">
-      <div class="row"><h2 class="grow">Crazy Racers</h2><button class="btn alt sm" data-act="rules" lang="fr">Règles du jeu</button></div><p class="small intro">Digital prototype of the board game. Cars can share a square, turn order follows the grid, unused movement points are lost.</p>
+      <div class="row"><h2 class="grow">Game settings</h2><button class="btn alt close" data-act="home" aria-label="Close and go back to the opening page">✕</button></div>
       <div class="row"><span>Drivers</span><div class="seg" id="segn">${[2,3,4,5,6].map(n => `<button data-act="setn" data-v="${n}" aria-pressed="${s.n === n}">${n}</button>`).join('')}</div></div>
       <div class="players">${Array.from({length:s.n}, (_, i) => `<div class="pl">${carIcon(i)}<input type="text" id="nm${i}" value="${esc(s.names[i])}" maxlength="14" aria-label="Name of ${SEATS[i].n} driver"><select id="ty${i}" aria-label="Type of ${SEATS[i].n} driver">${TYPES.map(([v, l]) => `<option value="${v}" ${s.types[i] === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>`).join('')}</div>
       <div class="fields"><div id="circuitfield" class="fieldbox">${circuitField()}</div>
       <label class="f" for="preset">Length<select id="preset">${Object.entries(PRESETS).map(([k, v]) => `<option value="${k}" ${s.preset === k ? 'selected' : ''}>${v.label}</option>`).join('')}<option value="custom" ${s.preset === 'custom' ? 'selected' : ''}>Custom: choose races and laps</option></select></label>
       ${s.preset === 'custom' ? [['races', 'Races'], ['laps', 'Laps per race']].map(([k, label]) => `<label class="f" for="${k}">${label} (1 to ${MAX_LENGTH})<input type="number" id="${k}" min="1" max="${MAX_LENGTH}" step="1" inputmode="numeric" value="${s[k]}"></label>`).join('') : ''}</div>
       <div class="row soundrow"><button class="btn alt sm" data-act="soundtest">Test sound</button><span class="small grow" id="soundstatus" role="status"></span></div>
-      <div class="row actions"><button class="btn" data-act="start" id="startbtn">${startLabel()}</button><button class="btn alt" data-act="lab">Balance lab</button></div>
-      <p class="small credits">The 16 Event cards and the Course card counts are placeholders until you design them. Car art designed by <a href="http://www.freepik.com">Freepik</a>; mechanic art designed by <a href="http://www.freepik.com">brgfx / Freepik</a>.</p></div></div>`;
+      <div class="row actions"><button class="btn" data-act="start" id="startbtn">${startLabel()}</button></div></div></div>`;
   } else if(m.type === 'pass'){
     el.innerHTML = `<div class="scrim"><div class="modal" role="dialog" aria-modal="true"><h2>${chipOf(m.p)} ${esc(m.p.name)}, you're up</h2><p>Pass the device, then tap when only you can see the screen. Your hand is shown after this.</p><button class="btn" data-act="passok" id="passok">I'm ready</button></div></div>`;
     const b = $('passok'); if(b) b.focus();
@@ -617,17 +640,13 @@ function renderModal(){
     el.innerHTML = `<div class="scrim"><div class="modal" role="dialog" aria-modal="true"><h2>${chipOf(f[0])} ${esc(f[0].name)} is world champion</h2><table><thead><tr><th>#</th><th>Driver</th><th class="r">Points</th><th class="r">Wins</th><th class="r">Cash</th></tr></thead><tbody>
       ${f.map((p, i) => `<tr><td>${i + 1}</td><td>${chipOf(p)} ${esc(p.name)}</td><td class="r">${p.points}</td><td class="r">${p.wins}</td><td class="r">$${fmt(p.cash)}</td></tr>`).join('')}</tbody></table>
       <div class="row actions"><button class="btn" data-act="menu">New game</button><button class="btn alt" data-act="quit">Quit</button></div></div></div>`;
-  } else if(m.type === 'bye'){
-    el.innerHTML = `<div class="scrim"><div class="modal" role="dialog" aria-modal="true" aria-label="Game closed"><h2>Thanks for playing</h2><p>You have left the game. You can now close this tab.</p>
-      <div class="row actions"><button class="btn" data-act="menu" id="again">Play again</button></div></div></div>`;
-    const b = $('again'); if(b) b.focus();
   } else if(m.type === 'lab'){
     el.innerHTML = labHTML();
   }
 }
 
 // ---------- balance lab ----------
-const LAB = {strat:['none','amateur','pro','none'], n:300, races:7, laps:5, running:false, done:0, res:null};
+const LAB = {strat:['none','amateur','pro','none'], n:300, races:5, laps:3, running:false, done:0, res:null};
 function labHTML(){
   const L = LAB;
   const res = L.res ? `<table><thead><tr><th>Strategy</th><th class="r">Seats</th><th class="r">Champion</th><th class="r">Avg points</th><th class="r">Avg cash</th></tr></thead><tbody>
@@ -637,7 +656,7 @@ function labHTML(){
     <p class="small">Bots play whole championships on the ${BOARD.name} circuit to test the rules. Change the lineup and see which strategy wins.</p>
     <div class="fields">${L.strat.map((s, i) => `<label class="f" for="ls${i}">Seat ${i + 1}<select id="ls${i}">${TYPES.slice(1).map(([v, l]) => `<option value="${v}" ${s === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>`).join('')}</div>
     <div class="row"><label class="f" for="ln">Championships<select id="ln">${[100, 300, 1000].map(n => `<option ${L.n === n ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
-    <label class="f" for="lr">Races<select id="lr">${[1, 3, 7].map(n => `<option ${L.races === n ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+    <label class="f" for="lr">Races<select id="lr">${[1, 3, 5, 7].map(n => `<option ${L.races === n ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
     <label class="f" for="ll">Laps<select id="ll">${[2, 3, 5].map(n => `<option ${L.laps === n ? 'selected' : ''}>${n}</option>`).join('')}</select></label></div>
     ${L.running ? `<div class="bar" role="progressbar" aria-valuenow="${L.done}" aria-valuemax="${L.n}"><i style="width:${L.done / L.n * 100}%"></i></div>` : ''}
     ${res}
@@ -698,10 +717,9 @@ document.addEventListener('click', e => {
     case 'go': startGame(); break;
     case 'samecircuit': UI.setup.circuits = raceCircuits().map((k, i, all) => all[0]); showBoard(TRACKS[UI.setup.circuits[0]]); renderModal(); break;
     case 'back': useCircuit(UI.setup.circuit); UI.modal = 'setup'; renderModal(); break;
-    // browsers don't always let a page close its own tab, so the goodbye screen stays behind if they refuse
-    case 'quit': UI.modal = {type:'bye'}; resetGame(); window.close(); break;
+    case 'quit': UI.modal = 'home'; resetGame(); break;
     case 'lab': UI.modal = {type:'lab'}; renderModal(); break;
-    case 'labclose': UI.modal = 'setup'; renderModal(); break;
+    case 'labclose': UI.modal = 'home'; renderModal(); break;
     case 'runlab': runLab(); break;
     case 'passok': { const m = UI.modal; UI.modal = null; render(); m.res(); break; }
     case 'resultok': { const m = UI.modal; UI.modal = null; render(); m.res(); break; }
@@ -709,6 +727,9 @@ document.addEventListener('click', e => {
     case 'hire': q.resolve({type:'hire'}); break;
     case 'selcard': UI.sel = UI.sel === idx ? null : idx; render(); break;
     case 'play': q.resolve({type:'play', card:idx, target:tg, fix:b.dataset.fix}); break;
+    case 'newgame': UI.modal = 'setup'; renderModal(); break;
+    case 'home': UI.modal = 'home'; renderModal(); break;
+    case 'lang': UI.lang = v === 'fr' ? 'fr' : 'en'; try { localStorage.setItem('crazyracers.lang', UI.lang); } catch {} renderModal(); break;
     case 'yes': q.resolve(true); break;
     case 'no': q.resolve(false); break;
     case 'discard': q.resolve(idx); break;
@@ -745,6 +766,7 @@ async function startGame(){
 render();
 </script>
 <script src="phone.js"></script>
+<script src="rules-en.js"></script>
 <script src="rules-fr.js"></script>
 <script src="rules.js"></script>
 </body>

@@ -1,7 +1,7 @@
 const CR=require('../engine.js');
 const board=require('../board.json');
 const strat=process.argv[2]?process.argv[2].split(','):['none','amateur','pro','none'];
-const N=+process.argv[3]||50, races=+process.argv[4]||7, laps=+process.argv[5]||5;
+const N=+process.argv[3]||50, races=+process.argv[4]||5, laps=+process.argv[5]||3;
 const colors=['orange','green','yellow','red','blue','purple'];
 const stats=strat.map(()=>({champ:0,pts:0,cash:0,wins:0}));
 let roundsTotal=0,raceCount=0,capHits=0,t0=Date.now(),bank=0;

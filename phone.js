@@ -206,7 +206,7 @@ renderModal = function(){
     const html = `<div class="scrim"><div class="modal" role="dialog" aria-modal="true" aria-label="Menu"><h2>${m.confirm ? 'End this game?' : 'Menu'}</h2>
       ${m.confirm ? '<p>The championship in progress will be lost.</p><button class="btn" data-act="menu">Yes, new game</button><button class="btn alt" data-act="phresume">Keep playing</button>'
         : `<p class="small">Speed</p><div class="ph-speed">${Object.keys(STEP).map(k => `<button class="btn ${UI.speed === k ? '' : 'alt'}" data-act="phspeed" data-v="${k}" aria-pressed="${UI.speed === k}">${k[0].toUpperCase() + k.slice(1)}</button>`).join('')}</div>
-           <button class="btn alt" data-act="soundtest">Test sound</button><p class="small" id="soundstatus" role="status"></p><button class="btn alt" data-act="rules" lang="fr">Règles du jeu</button><button class="btn alt" data-act="phask">New game</button><button class="btn" data-act="phresume">Back to the race</button>`}</div></div>`;
+           <button class="btn alt" data-act="soundtest">Test sound</button><p class="small" id="soundstatus" role="status"></p><button class="btn alt" data-act="rules" lang="${UI.lang}">${HOME[UI.lang].rules}</button><button class="btn alt" data-act="phask">New game</button><button class="btn" data-act="phresume">Back to the race</button>`}</div></div>`;
     if(PH.drawn.menu !== html || !el.firstChild){ el.innerHTML = html; PH.drawn.menu = html; }
     return;
   }

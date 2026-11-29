@@ -5,10 +5,11 @@
 - board.json / board.js : traced circuit (43-cell main loop + 7-cell pit lane, costs, symbols, x/y on 1600x1291 board.jpg)
 - board.jpg  : board image used by the UI
 - phone.js, phone.css : the layout for phones held upright (same game, different screen)
-- rules.js, rules.css : the "Règles du jeu" page in the game; its text is rules-fr.js, made from the rule book
+- home.css, assets/brand : the opening page and the car picture
+- rules.js, rules.css : the rules page in the game; its text is rules-en.js and rules-fr.js, made from the rule books
 - manifest.webmanifest, assets/icons : name and icon when added to a phone's home screen
 - circuits.js, assets/circuits/*.jpg : the extra circuits (made by tools/make_circuits.js, do not edit by hand)
-- docs/regles-du-jeu.html, docs/Regles-du-jeu.pdf : rule book in French; after editing the HTML run `node tools/make_rules_pdf.js` (updates the PDF and rules-fr.js)
+- docs/regles-du-jeu.html, docs/Regles-du-jeu.pdf : rule book in French, with docs/rules-en.html in English; after editing either run `node tools/make_rules_pdf.js` (updates both PDFs and rules-*.js)
 - tools/circuits.json : the shape of each extra circuit; edit it or add an entry, then run `node tools/make_circuits.js`
 - tools/sim.js, check.js : headless bot balance simulation and invariants (Node)
 - tools/*.py : scripts used to trace the board from the scan (OpenCV)

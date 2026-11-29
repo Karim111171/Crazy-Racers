@@ -5,7 +5,7 @@
 'use strict';
 
 const DEFAULT_RULES = {
-  laps: 5, races: 7, startCash: 10000, startCards: 3, maxHand: 5,
+  laps: 3, races: 5, startCash: 10000, startCards: 3, maxHand: 5,
   sponsorCost: 1500,
   sponsorMaxPerCar: 2, sponsorMaxPlaced: 4, chanceFixCost: 2000,
   points:     [10, 8, 6, 5, 4, 3, 2, 1],
@@ -32,8 +32,8 @@ const EVENTS = [
   {id: 'e6', text: 'Oil on the track: move back 2 squares.', move: -2},
   {id: 'e7', text: 'Tailwind: +3 movement points on your next turn.', mod: 3},
   {id: 'e8', text: 'Headwind: -2 movement points on your next turn.', mod: -2},
-  {id: 'e9', text: 'Practice data: draw a Course card.', draw: 1},
-  {id: 'e10', text: 'Equipment stolen: discard a random Course card.', lose: 1},
+  {id: 'e9', text: 'Practice data: draw a Race card.', draw: 1},
+  {id: 'e10', text: 'Equipment stolen: discard a random Race card.', lose: 1},
   {id: 'e11', text: 'Sponsor party: you receive 2000.', cash: 2000},
   {id: 'e12', text: 'Tax audit: pay 1500.', cash: -1500},
   {id: 'e13', text: 'Overtime: pay 500 per mechanic you employ.', perMech: -500},
@@ -209,7 +209,7 @@ function createGame(opts) {
     }
     for (const s of cellAt(p.pos).sym) {
       // no card is drawn in the qualifying lap
-      if (s.t === 'course' && !isTrial) { await giveCourse(p, 'square'); await log(p.name + ' draws a Course card.'); }
+      if (s.t === 'course' && !isTrial) { await giveCourse(p, 'square'); await log(p.name + ' draws a Race card.'); }
       else if (s.t === 'event' && !isTrial) {
         // a car moved by the Event card can buy a Sponsor card where it lands, nothing else
         if (await drawEvent(p)) return offerSponsor(p, isTrial);
