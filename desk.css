@@ -53,9 +53,9 @@
   /* once a card is picked, its explanation replaces the general hint */
   body:not(.phone) .side .cardphase.picked>p.small:first-of-type{display:none}
   /* six targets on one line */
-  body:not(.phone) .side .cardphase .chips{gap:4px}
-  body:not(.phone) .side .cardphase .chips .btn.sm{display:flex;align-items:center;gap:3px;font-size:13px;padding:2px 5px}
-  body:not(.phone) .side .cardphase .chips .mini{width:11px;height:15px}
+  body:not(.phone) .side .targets{gap:4px;flex-wrap:nowrap}
+  body:not(.phone) .side .targets .btn{flex:1 1 0;font-size:13px;padding:3px 2px}
+  body:not(.phone) .side .targets .mini{width:24px;height:33px}
   /* card tiles show their name only: the picked card is described under the hand */
   body:not(.phone) .side .hand:not(.full) .tile span{display:none}
   body:not(.phone) .side .seldesc{display:block}

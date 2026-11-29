@@ -268,13 +268,14 @@ function createGame(opts) {
   // what happens where a car stops. Nothing applies to a car that did not move.
   async function landing(p, sum, isTrial, moved) {
     if (p.finished || p.bankrupt || !moved) return;
-    // bonus and malus squares count in the race only, not in the qualifying lap
-    for (const s of isTrial ? [] : cellAt(p.pos).sym) {
-      const bonus = s.t === 'bonus' && sum === s.n, malus = s.t === 'malus' && sum === s.n;
-      if (!bonus && !malus) continue;
-      await log(say.jump(p.name, bonus, s.n, bonus ? rules.bonusSteps : rules.malusSteps));
-      await shift(p, bonus ? rules.bonusSteps : -rules.malusSteps, s.t);
-      return offerSponsor(p, isTrial);   // no card is drawn after a bonus or a malus
+    // bonus and malus squares count in the race only, not in the qualifying lap. A car moved by one draws nothing
+    // on that square, then applies the square where it arrives (but never a second bonus or malus)
+    const jump = isTrial ? null : cellAt(p.pos).sym.find(s => (s.t === 'bonus' || s.t === 'malus') && sum === s.n);
+    if (jump) {
+      const bonus = jump.t === 'bonus';
+      await log(say.jump(p.name, bonus, jump.n, bonus ? rules.bonusSteps : rules.malusSteps));
+      await shift(p, bonus ? rules.bonusSteps : -rules.malusSteps, jump.t);
+      if (p.finished || p.bankrupt) return;
     }
     for (const s of cellAt(p.pos).sym) {
       // no card is drawn in the qualifying lap

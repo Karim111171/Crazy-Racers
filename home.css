@@ -58,10 +58,10 @@
 .track span{font-size:11px;color:var(--muted)}
 /* eight circuits in two rows: on computer screens the pictures shrink with the height so the window fits */
 @media (min-width:880px) and (orientation:landscape){
-  .modal.setup .track img{object-fit:contain;max-height:max(46px,calc((100dvh - 410px) / 2))}
-  .setupcols .track img{max-height:max(46px,calc((100dvh - 450px) / 2))}
+  .modal.setup .track img{object-fit:contain;max-height:max(46px,calc((100dvh - 430px) / 2))}
+  .setupcols .track img{max-height:max(46px,calc((100dvh - 470px) / 2))}
   .setup .setupcols:has(.stepper) .track span{display:none}
-  .setup .setupcols:has(.stepper) .track img{max-height:max(40px,calc((100dvh - 505px) / 2))}
+  .setup .setupcols:has(.stepper) .track img{max-height:max(40px,calc((100dvh - 525px) / 2))}
 }
 /* phone: four small circuits to a row, picture and name only */
 @media (max-width:620px){.modal.setup .choices.tracks{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.modal.setup .track{padding:4px 2px}.modal.setup .track b{font-size:13px}.modal.setup .track span{display:none}}
@@ -81,3 +81,19 @@
 @media (orientation:landscape) and (max-width:999px){.top .strip label{display:none}.top .strip{gap:5px}.top .tag{font-size:13px;padding:2px 6px}.top .btn.sm{font-size:13px;padding:3px 6px}.top .logo{font-size:22px}}
 /* phone, circuits screen: the two small buttons share a line so the circuits keep the room */
 body.phone .modal.setup .actions .btn.alt{flex:1 1 0;min-width:0;font-size:16px;padding-left:4px;padding-right:4px}
+/* "random circuit", beside the title of the circuit pictures */
+.labelrow{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.randombtn{display:flex;align-items:center;gap:6px;min-height:34px;padding:2px 14px;border-radius:999px;border:2px solid var(--line);background:var(--panel2);font:700 15px var(--display);text-transform:uppercase;letter-spacing:.03em}
+.randombtn[aria-pressed="true"]{background:var(--flag);border-color:var(--flag);color:var(--on-flag)}
+body.phone .randombtn{min-height:44px}
+/* before the qualifying lap: the circuit and a big GO */
+.scrim.light{background:rgba(8,10,14,.62)}
+.modal.ready{width:min(430px,100%);align-items:center;text-align:center}
+.modal.ready img{width:min(250px,70%);height:auto;border-radius:10px;border:2px solid var(--line)}
+.modal.ready .where{font:600 18px var(--display);text-transform:uppercase;letter-spacing:.03em}
+.modal.ready .go{width:100%;min-height:66px;font-size:36px;border-radius:14px;box-shadow:0 5px 0 #8a6d00}
+.modal.ready .link{min-height:44px;background:none;border:0;padding:0 14px;font-size:14px;text-decoration:underline;text-underline-offset:3px}
+body.phone .modal.ready{justify-content:center}
+body.phone .modal.ready>.btn.go{min-height:72px}
+body.phone .modal.ready>.link:last-child{margin-top:0}
+
