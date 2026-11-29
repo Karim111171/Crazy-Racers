@@ -1,4 +1,6 @@
-// Turns docs/regles-du-jeu.html into docs/Regles-du-jeu.pdf:   node tools/make_rules_pdf.js
+// Turns docs/regles-du-jeu.html into docs/Regles-du-jeu.pdf and into rules-fr.js (the rules shown in the game):
+//   node tools/make_rules_pdf.js
+// The card pictures in docs/img are left out of the in-game version, which is public with the game.
 // Needs a Chromium browser: set CHROME=/path/to/chrome, or run "npx playwright install chromium".
 const {spawn} = require('child_process'), fs = require('fs'), os = require('os'), path = require('path');
 const ROOT = path.join(__dirname, '..');
@@ -12,6 +14,24 @@ function findChrome() {
     }
   }
   throw new Error('No Chromium found. Set CHROME=/path/to/chrome');
+}
+// runs in the browser: one section per big heading, without the card pictures
+function sections() {
+  const main = document.querySelector('main').cloneNode(true);
+  main.querySelectorAll('img[src^="img/"], .clear').forEach(e => e.remove());
+  main.querySelectorAll('.cartes').forEach(e => e.closest('figure').remove());
+  main.querySelectorAll('img').forEach(e => { e.setAttribute('src', e.getAttribute('src').replace(/^\.\.\//, '')); e.setAttribute('loading', 'lazy'); });
+  main.querySelectorAll('table').forEach(t => { const box = document.createElement('div'); box.className = 'scroll'; t.replaceWith(box); box.appendChild(t); });
+  const list = [{title: 'Présentation', html: ''}];
+  const walk = node => {
+    if (node.tagName === 'H1') return;
+    if (node.tagName === 'H2') { list.push({title: node.textContent.trim(), html: ''}); return; }
+    // a wrapper holding a big heading is opened up, so that heading starts its own section
+    if (node.querySelector && node.querySelector('h2')) { [...node.children].forEach(walk); return; }
+    list[list.length - 1].html += node.outerHTML;
+  };
+  [...main.children].forEach(walk);
+  return list;
 }
 (async () => {
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'rules-'));
@@ -32,6 +52,10 @@ function findChrome() {
     }
     const broken = await send('Runtime.evaluate', {returnByValue: true, expression: '[...document.images].filter(i => !i.naturalWidth).map(i => i.getAttribute("src"))'});
     if (broken.result.result.value.length) throw new Error('Missing pictures: ' + broken.result.result.value.join(', '));
+    const page = await send('Runtime.evaluate', {returnByValue: true, expression: `(${sections})()`});
+    if (page.result.exceptionDetails) throw new Error(page.result.exceptionDetails.exception.description);
+    fs.writeFileSync(path.join(ROOT, 'rules-fr.js'), '// made by tools/make_rules_pdf.js from docs/regles-du-jeu.html: edit that file, not this one\nwindow.RULES_FR = ' + JSON.stringify(page.result.result.value) + ';\n');
+    console.log('written rules-fr.js,', page.result.result.value.length, 'sections');
     const pdf = await send('Page.printToPDF', {printBackground: true, preferCSSPageSize: true, displayHeaderFooter: true, headerTemplate: '<span></span>',
       footerTemplate: '<div style="width:100%;font-size:7px;font-family:Arial;color:#555;display:flex;justify-content:space-between;padding:0 12mm"><span>Crazy Racers · Règle du jeu · version du 29 novembre 2026</span><span><span class="pageNumber"></span> / <span class="totalPages"></span></span></div>'});
     const out = path.join(ROOT, 'docs/Regles-du-jeu.pdf');

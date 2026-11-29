@@ -159,6 +159,7 @@ div.f{display:flex;flex-direction:column;gap:3px;font-size:13px;color:var(--mute
 @media (max-width:620px){.modal{gap:7px}.logo{font-size:20px}.logo i,.strip label{display:none}.strip{gap:5px}.top .tag{font-size:13px;padding:2px 7px}}
 </style>
 <link rel="stylesheet" href="phone.css">
+<link rel="stylesheet" href="rules.css">
 </head>
 <body>
 <div class="app">
@@ -403,10 +404,13 @@ function renderStrip(){
   const G = game && game.G;
   if(!G){ $('strip').innerHTML = ''; return; }
   const ph = {trial:'Qualifying lap', grid:'Grid', sponsors:'Sponsors', race:'Race', result:'Result', done:'Championship over'}[G.phase] || '';
-  $('strip').innerHTML = `<span class="tag">${BOARD.name}</span><span class="tag hot">Race ${G.race}/${G.rules.races}</span><span class="tag">${ph}${G.phase === 'race' ? ' · round ' + G.round : ''}</span>
+  const html = `<span class="tag">${BOARD.name}</span><span class="tag hot">Race ${G.race}/${G.rules.races}</span><span class="tag">${ph}${G.phase === 'race' ? ' · round ' + G.round : ''}</span>
     <label class="small" for="speed">Speed</label><select id="speed" style="width:auto">${Object.keys(STEP).map(k => `<option value="${k}" ${UI.speed === k ? 'selected' : ''}>${k[0].toUpperCase() + k.slice(1)}</option>`).join('')}</select>
+    <button class="btn alt sm" data-act="rules" lang="fr">Règles</button>
     <button class="btn alt sm" data-act="sound" aria-pressed="${UI.sound}">Sound ${UI.sound ? 'on' : 'off'}</button>
     <button class="btn alt sm" data-act="menu">New game</button>`;
+  // redrawn only when something changed: replacing the buttons on every move would swallow clicks
+  const el = $('strip'); if(el.dataset.html !== html || !el.firstChild){ el.innerHTML = html; el.dataset.html = html; }
 }
 const dieName = {white:'White', red:'Red', orange:'Orange', green:'Green'};
 function playerCard(p){
@@ -547,7 +551,7 @@ function renderModal(){
   if(m === 'setup'){
     const s = UI.setup;
     el.innerHTML = `<div class="scrim"><div class="modal wide" role="dialog" aria-modal="true" aria-label="New game">
-      <h2>Crazy Racers</h2><p class="small intro">Digital prototype of the board game. Cars can share a square, turn order follows the grid, unused movement points are lost.</p>
+      <div class="row"><h2 class="grow">Crazy Racers</h2><button class="btn alt sm" data-act="rules" lang="fr">Règles du jeu</button></div><p class="small intro">Digital prototype of the board game. Cars can share a square, turn order follows the grid, unused movement points are lost.</p>
       <div class="row"><span>Drivers</span><div class="seg" id="segn">${[2,3,4,5,6].map(n => `<button data-act="setn" data-v="${n}" aria-pressed="${s.n === n}">${n}</button>`).join('')}</div></div>
       <div class="players">${Array.from({length:s.n}, (_, i) => `<div class="pl">${carIcon(i)}<input type="text" id="nm${i}" value="${esc(s.names[i])}" maxlength="14" aria-label="Name of ${SEATS[i].n} driver"><select id="ty${i}" aria-label="Type of ${SEATS[i].n} driver">${TYPES.map(([v, l]) => `<option value="${v}" ${s.types[i] === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>`).join('')}</div>
       <div class="fields"><div id="circuitfield" class="fieldbox">${circuitField()}</div>
@@ -705,5 +709,7 @@ async function startGame(){
 render();
 </script>
 <script src="phone.js"></script>
+<script src="rules-fr.js"></script>
+<script src="rules.js"></script>
 </body>
 </html>
