@@ -9,6 +9,10 @@
 .home h1{font:italic 800 clamp(46px,11vmin,104px)/1 var(--display);text-transform:uppercase;letter-spacing:.02em;text-shadow:0 4px 0 #000}
 .chequer{flex:0 0 14px;width:min(340px,70%);background:conic-gradient(#fff 25%,#111 0 50%,#fff 0 75%,#111 0) 0 0/14px 14px}
 .home-hero img{flex:1 1 0;min-height:0;width:100%;max-width:820px;object-fit:contain}
+.home-hint{margin:0;font-size:14px;line-height:20px;color:var(--flag);animation:hint 1.6s ease-in-out infinite}
+.home-hint.done{visibility:hidden}
+@keyframes hint{50%{opacity:.45}}
+@media (prefers-reduced-motion:reduce){.home-hint{animation:none}}
 .home-actions{width:min(380px,100%);display:flex;flex-direction:column;gap:10px}
 .home-actions .btn{min-height:56px;font-size:24px;border-radius:14px}
 .home-actions .btn#play{min-height:66px;font-size:32px;box-shadow:0 5px 0 #8a6d00}
@@ -65,21 +69,6 @@
 .race span{font-size:11px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media (max-width:620px){.choices.tracks,.choices.lengths{grid-template-columns:repeat(2,minmax(0,1fr))}.modal.setup .head h2{font-size:24px}.modal.setup .head .btn.sm{font-size:13px;padding:3px 6px}}
 /* French words are longer: keep the top bar on one line on smaller computer screens */
-@media (orientation:landscape) and (max-width:1200px){.top .strip label{display:none}.top .strip{gap:5px}.top .tag{font-size:13px;padding:2px 6px}.top .btn.sm{font-size:13px;padding:3px 6px}.top .logo{font-size:22px}}
+@media (orientation:landscape) and (max-width:999px){.top .strip label{display:none}.top .strip{gap:5px}.top .tag{font-size:13px;padding:2px 6px}.top .btn.sm{font-size:13px;padding:3px 6px}.top .logo{font-size:22px}}
 /* phone, circuits screen: the two small buttons share a line so the circuits keep the room */
 body.phone .modal.setup .actions .btn.alt{flex:1 1 0;min-width:0;font-size:16px;padding-left:4px;padding-right:4px}
-/* computer screens: the money box takes the width its amount needs */
-@media (orientation:landscape){body:not(.phone) .grid2{grid-template-columns:repeat(3,auto);gap:4px}body:not(.phone) .stat{padding:3px 4px;gap:3px;justify-content:center}body:not(.phone) .stat span{font-size:10px;letter-spacing:0}body:not(.phone) .stat b{font-size:17px;white-space:nowrap}}
-/* computers and wide screens: the logo and the buttons sit above the dashboard, so the circuit gets the full height */
-@media (orientation:landscape) and (min-width:1000px){
-  body:not(.phone) .app{grid-template-columns:min(calc((100dvh - 16px) * 1.239),calc(100vw - 566px)) minmax(0,860px);grid-template-rows:auto minmax(0,1fr);grid-template-areas:"board head" "board side"}
-  body:not(.phone) .app>main{grid-area:board}
-  body:not(.phone) .app>.side{grid-area:side}
-  /* first line: logo and buttons; second line: where the race stands, and the speed */
-  body:not(.phone) .top{grid-area:head;flex-wrap:wrap;justify-content:flex-start;align-content:flex-start;gap:6px;color:var(--muted)}
-  body:not(.phone) .top .strip{display:contents}
-  body:not(.phone) .top .strip>button{order:1}
-  body:not(.phone) .top .strip>button[data-act=rules]{margin-left:auto}
-  body:not(.phone) .top::after{content:"";order:2;flex-basis:100%;height:0;margin-top:-6px}
-  body:not(.phone) .top .strip>:not(button){order:3}
-}

@@ -6,6 +6,8 @@
 - board.jpg  : board image used by the UI
 - phone.js, phone.css : the layout for phones held upright (same game, different screen)
 - home.css, assets/brand : the opening page, the game settings window and the car picture
+- desk.css : the computer layout (circuit on the left, one column on the right)
+- assets/sounds/home.mp3 : music of the opening page (starts at the first tap or click, fades out when a race starts)
 - assets/thumbs : small circuit pictures for the settings (made by tools/make_circuits.js)
 - translations: every text is written as L(English, French) in index.html and phone.js; cards, events and race log are in engine.js
 - rules.js, rules.css : the rules page in the game; its text is rules-en.js and rules-fr.js, made from the rule books

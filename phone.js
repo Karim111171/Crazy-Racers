@@ -109,14 +109,12 @@ function whyNot(p, c){
   if(c.t === 'chance' && p.cash < R.chanceFixCost) return L(`You need ${money(R.chanceFixCost)} to repair a problem with this card.`, `Il faut ${money(R.chanceFixCost)} pour réparer un problème avec cette carte.`);
   return '';
 }
-const finalTurn = p => !p.isBot && game.G.phase === 'race' && !p.finished && game.G.players.every(q => q === p || q.finished || q.bankrupt);
 function actionAreaHTML(p){
   const G = game.G, q = UI.pending;
   if(q && q.type === 'card'){
     const cards = q.ctx.p.hand.map((c, i) => { const ci = cardInfo(c);
       return `<button class="ph-card ${ci.kind}${whyNot(q.ctx.p, c) ? ' off' : ''}" data-act="phcard" data-card="${i}">${ci.title}</button>`; }).join('');
-    const hint = finalTurn(q.ctx.p) ? L('Final turn: cross the line farther than the car that finished this round.', 'Dernière chance : franchissez la ligne plus loin que la voiture arrivée.')
-      : !cards ? L('No race cards. Roll the dice.', 'Aucune carte. Lancez les dés.') : q.ctx.canPlay ? L('Tap a card to read or play it, then roll.', 'Touchez une carte pour la lire ou la jouer.') : L('Card played. Roll the dice.', 'Carte jouée. Lancez les dés.');
+    const hint = !cards ? L('No race cards. Roll the dice.', 'Aucune carte. Lancez les dés.') : q.ctx.canPlay ? L('Tap a card to read or play it, then roll.', 'Touchez une carte pour la lire ou la jouer.') : L('Card played. Roll the dice.', 'Carte jouée. Lancez les dés.');
     return `<p class="ph-hint">${hint}</p>${cards ? `<div class="ph-cards">${cards}</div>` : ''}<button class="btn ph-roll" data-act="roll">${L('Roll the dice', 'Lancer les dés')}</button>`;
   }
   if(q && (q.type === 'place' || q.type === 'discard')) return `<p class="ph-wait">${q.type === 'place' ? L('Place your sponsors', 'Placez vos sponsors') : L('Discard a card', 'Défaussez une carte')}</p>`;

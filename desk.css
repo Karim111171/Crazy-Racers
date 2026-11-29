@@ -1,0 +1,111 @@
+/* Computers and wide screens: the circuit on the left, one column on the right.
+   From top to bottom: logo and buttons, standings, driver, game phase, race log.
+   Phones (body.phone), upright screens and windows narrower than 1000px keep their own layouts. */
+.spgrid{display:flex;flex-direction:column;gap:6px}
+@media (orientation:landscape) and (min-width:1000px){
+  body:not(.phone) .app{grid-template-columns:min(calc((100dvh - 16px) * 1.239),calc(100vw - 484px)) minmax(0,620px);grid-template-rows:auto minmax(0,1fr);grid-template-areas:"board head" "board side"}
+  body:not(.phone) .app>main{grid-area:board}
+  body:not(.phone) .app>.side{grid-area:side}
+
+  /* first line: logo and buttons; second line: where the race stands, and the speed */
+  body:not(.phone) .top{grid-area:head;container-type:inline-size;flex-wrap:wrap;justify-content:flex-start;align-content:flex-start;gap:6px;color:var(--muted)}
+  body:not(.phone) .top .strip{display:contents}
+  body:not(.phone) .top .strip>button{order:1}
+  body:not(.phone) .top .strip>button[data-act=rules]{margin-left:auto}
+  body:not(.phone) .top::after{content:"";order:2;flex-basis:100%;height:0;margin-top:-6px}
+  body:not(.phone) .top .strip>:not(button){order:3}
+
+  /* the column: the two halves of the panel are poured into one, in reading order */
+  body:not(.phone) .cols{display:flex;flex-direction:column;gap:8px;overflow:auto}
+  body:not(.phone) .col{display:contents}
+  body:not(.phone) .col.info>.card{order:1}
+  body:not(.phone) .col.turn>*{order:2}
+  body:not(.phone) .col.info>.logcard{order:3;flex:1 1 0;min-height:60px}
+  body:not(.phone) .spgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 16px}
+  body:not(.phone) .spgrid .row{flex-wrap:nowrap;gap:5px}
+  body:not(.phone) .spgrid .grow{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+}
+/* the money box takes the width its amount needs */
+@media (orientation:landscape){body:not(.phone) .grid2{grid-template-columns:repeat(3,auto);gap:4px}body:not(.phone) .stat{padding:3px 4px;gap:3px;justify-content:center}body:not(.phone) .stat span{font-size:10px;letter-spacing:0}body:not(.phone) .stat b{font-size:17px;white-space:nowrap}}
+/* a narrow column: smaller logo and buttons keep the header on two lines */
+@container (max-width:560px){
+  body:not(.phone) .top .logo{font-size:22px;gap:6px}
+  body:not(.phone) .top .logo img{height:30px}
+  body:not(.phone) .top label{display:none}
+  body:not(.phone) .top .tag{font-size:13px;padding:2px 7px}
+  body:not(.phone) .top .btn.sm{font-size:13px;padding:3px 7px}
+  body:not(.phone) .top select{font-size:13px;padding:2px 4px}
+}
+/* less tall screens: tighter standings, driver card and questions, so a whole turn fits without scrolling */
+@media (orientation:landscape) and (min-width:1000px) and (max-height:820px){
+  body:not(.phone) .cols{gap:6px}
+  body:not(.phone) .side .card{padding-top:5px;padding-bottom:5px;gap:4px}
+  body:not(.phone) .side .card h2{font-size:16px}
+  body:not(.phone) .side td{padding-top:0;padding-bottom:0;line-height:19px}
+  body:not(.phone) .side td .mini{height:16px;width:12px}
+  body:not(.phone) .side th{padding-top:0;padding-bottom:0}
+  body:not(.phone) .side .stat{padding-top:1px;padding-bottom:1px}
+  /* mechanics can only be hired before rolling: afterwards their row leaves room to the question */
+  body:not(.phone) .side .card.noshop .team{display:none}
+  body:not(.phone) .side .mech img{height:20px}
+  body:not(.phone) .side .tile{padding:2px 5px}
+  body:not(.phone) .side .tile b{font-size:13px}
+  /* once a card is picked, its explanation replaces the general hint */
+  body:not(.phone) .side .cardphase.picked>p.small:first-of-type{display:none}
+  /* six targets on one line */
+  body:not(.phone) .side .cardphase .chips{gap:4px}
+  body:not(.phone) .side .cardphase .chips .btn.sm{display:flex;align-items:center;gap:3px;font-size:13px;padding:2px 5px}
+  body:not(.phone) .side .cardphase .chips .mini{width:11px;height:15px}
+  /* card tiles show their name only: the picked card is described under the hand */
+  body:not(.phone) .side .hand:not(.full) .tile span{display:none}
+  body:not(.phone) .side .seldesc{display:block}
+  /* placing sponsors with six drivers */
+  body:not(.phone) .side .spgrid{gap:2px 14px}
+  body:not(.phone) .side .spgrid .btn.sm{padding:0 8px;line-height:22px}
+  body:not(.phone) .side .spgrid~.btn{padding:3px 12px}
+  body:not(.phone) .side .card:has(.spgrid)>p{font-size:12px;line-height:1.25}
+}
+/* more height for the driver and the cards: the taller the screen, the bigger they get (the race log gives up the room) */
+@media (orientation:landscape) and (min-width:1000px){
+  body:not(.phone) .side .hand:not(.full) .tile{min-height:42px;justify-content:center;align-items:center;text-align:center}
+}
+@media (orientation:landscape) and (min-width:1000px) and (min-height:621px){
+  body:not(.phone) .side .card[aria-label]{padding-top:8px;padding-bottom:8px;gap:7px}
+  body:not(.phone) .side .card h2{font-size:19px}
+  body:not(.phone) .side .stat{padding-top:3px;padding-bottom:3px}
+  body:not(.phone) .side .stat b{font-size:20px}
+  body:not(.phone) .side .mech img{height:30px}
+  body:not(.phone) .side .hand:not(.full) .tile{min-height:56px}
+  body:not(.phone) .side .hand:not(.full) .tile b{font-size:15px}
+}
+@media (orientation:landscape) and (min-width:1000px) and (min-height:700px){
+  body:not(.phone) .side .mech img{height:42px}
+  body:not(.phone) .side .stat b{font-size:22px}
+  body:not(.phone) .side .hand:not(.full) .tile{min-height:96px;padding:6px 7px}
+  body:not(.phone) .side .hand:not(.full) .tile b{font-size:16px}
+  body:not(.phone) .side .hand:not(.full) .tile span{display:block;font-size:11px}
+  body:not(.phone) .side .seldesc{display:none}
+}
+@media (orientation:landscape) and (min-width:1000px) and (min-height:860px){
+  body:not(.phone) .side .mech img{height:56px}
+  body:not(.phone) .side .mech{font-size:14px}
+  body:not(.phone) .side .stat b{font-size:25px}
+  body:not(.phone) .side .hand:not(.full) .tile{min-height:122px}
+  body:not(.phone) .side .hand:not(.full) .tile b{font-size:18px}
+  body:not(.phone) .side .hand:not(.full) .tile span{font-size:12px}
+}
+/* once a card is picked, the targets need the room: cards and mechanics step back a little */
+@media (orientation:landscape) and (min-width:1000px) and (max-height:859px){
+  body:not(.phone) .side .cardphase.picked .hand .tile{min-height:42px;padding:2px 5px}
+  body:not(.phone) .side .cardphase.picked .hand .tile span{display:none}
+  body:not(.phone) .side .cardphase.picked .seldesc{display:block}
+}
+@media (orientation:landscape) and (min-width:1000px) and (max-height:759px){
+  body:not(.phone) .side .col.turn:has(.cardphase.picked) .mech img{height:22px}
+  /* questions asked after the roll show the dice too: keep the driver card tight */
+  body:not(.phone) .side .card.noshop[aria-label]{padding-top:5px;padding-bottom:5px;gap:4px}
+}
+/* 600-pixel screens: with a card picked, nothing is added to the cards */
+@media (orientation:landscape) and (min-width:1000px) and (max-height:620px){
+  body:not(.phone) .side .cardphase.picked .hand .tile{min-height:0}
+}
