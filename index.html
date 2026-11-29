@@ -1,0 +1,709 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#12151b">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="assets/icons/icon-192.png">
+<link rel="apple-touch-icon" href="assets/icons/icon-180.png">
+<title>Crazy Racers</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;1,800&family=Barlow:wght@400;500;600&display=swap">
+<style>
+/* Pit-wall timing screen: dark asphalt UI around the bright board; layout = board left, race control right, everything fits one screen */
+:root{
+  --asphalt:#12151b; --panel:#1b1f27; --panel2:#262b35; --line:#363d4a;
+  --ink:#eef0f4; --muted:#98a1b0; --flag:#f4c20d; --on-flag:#1a1500; --red:#e0372d; --ok:#38b86f;
+  --display:'Barlow Condensed','Arial Narrow',Impact,sans-serif; --body:'Barlow','Segoe UI',system-ui,sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--asphalt);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.4}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--flag);outline-offset:2px}
+h1,h2,h3{font-family:var(--display);margin:0;line-height:1.1;text-wrap:balance}
+.num{font-variant-numeric:tabular-nums}
+/* the board takes the full height under the header; the panel takes the width that is left */
+.app{height:100vh;height:100dvh;display:grid;grid-template-columns:min(calc((100dvh - 64px) * 1.239),calc(100vw - 394px)) minmax(0,860px);grid-template-rows:40px minmax(0,1fr);justify-content:center;gap:8px 10px;padding:8px 12px}
+.top{grid-column:1/-1;display:flex;align-items:center;gap:14px;justify-content:space-between;min-width:0}
+.logo{font:italic 800 28px var(--display);letter-spacing:.02em;text-transform:uppercase;white-space:nowrap;display:flex;align-items:center;gap:12px}
+.logo i{display:block;width:44px;height:22px;background:conic-gradient(#fff 25%,#111 0 50%,#fff 0 75%,#111 0) 0 0/11px 11px;border:2px solid var(--ink)}
+.strip{display:flex;flex-wrap:wrap;gap:8px;align-items:center;color:var(--muted)}
+.tag{background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:3px 10px;font:600 15px var(--display);letter-spacing:.04em;text-transform:uppercase;color:var(--ink)}
+.tag.hot{background:var(--flag);color:var(--on-flag);border-color:var(--flag)}
+main{min-width:0;min-height:0;container-type:size;display:grid;align-content:center;justify-content:center}
+.boardwrap{position:relative;width:min(100cqw,calc(100cqh * 1.238));container-type:inline-size;border-radius:10px;overflow:hidden;border:1px solid var(--line)}
+.boardwrap img{display:block;width:100%;height:auto}
+.car{position:absolute;width:3.9cqw;height:5.5cqw;margin:-2.75cqw 0 0 -1.95cqw;transition:left var(--hop,.2s) linear,top var(--hop,.2s) linear,transform var(--hop,.2s);z-index:2}
+.snap .car{transition:none}
+.car img{position:relative;width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 0 .12cqw #fff) drop-shadow(0 .25cqw .3cqw rgba(0,0,0,.6))}
+.car.out{opacity:.4;filter:grayscale(1)}
+.car.now{z-index:3}
+.car.now::before{content:"";position:absolute;inset:-.5cqw -.9cqw;border-radius:50%;background:radial-gradient(closest-side,rgba(244,194,13,.95) 55%,rgba(244,194,13,0));animation:pulse 1.1s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.35}}
+@media (prefers-reduced-motion:reduce){.car.now::before{animation:none}.car{transition:none}}
+.toast{position:absolute;left:50%;bottom:3%;transform:translateX(-50%);max-width:70%;background:rgba(18,21,27,.94);border:2px solid var(--flag);border-radius:10px;padding:8px 16px;font:700 2.1cqw var(--display);text-align:center;z-index:5}
+.side{display:flex;flex-direction:column;min-width:0;min-height:0;container-type:inline-size}
+.cols{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px;overflow:auto}
+.col{display:flex;flex-direction:column;gap:8px;min-width:0}
+.col>*{flex-shrink:0}
+.col.info{flex:1 0 auto}
+.col>.logcard{flex:1 1 0;min-height:0;overflow:hidden;contain:size}
+/* wide panel: your turn on the left, standings and log on the right */
+@container (min-width:520px){
+  .cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:minmax(0,1fr);overflow:hidden}
+  .col{min-height:0;overflow:auto}
+}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 10px;display:flex;flex-direction:column;gap:6px}
+.card p,.modal p{margin:0}
+.card h2{font-size:18px;text-transform:uppercase;letter-spacing:.04em;display:flex;align-items:center;gap:8px}
+.mini{width:16px;height:22px;object-fit:contain;flex-shrink:0;vertical-align:middle;filter:drop-shadow(0 0 1px rgba(255,255,255,.7))}
+.card h2 .mini,.modal h2 .mini{width:22px;height:30px}
+.team{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+.mech{white-space:nowrap;overflow:hidden;background:var(--panel2);border:1px solid var(--line);border-radius:7px;padding:3px 2px 1px;display:flex;flex-direction:column;align-items:center;min-width:0;font:600 12px var(--display);text-transform:uppercase;color:var(--muted);line-height:1.2}
+.mech img{height:34px;max-width:100%;object-fit:contain;filter:grayscale(1);opacity:.35}
+.mech.in{color:var(--ink);border-color:var(--ok)}.mech.in img,button.mech img{filter:none;opacity:1}
+button.mech{border:2px solid var(--flag);color:var(--on-flag);background:linear-gradient(var(--panel2) 70%,var(--flag) 70%)}
+button.mech:disabled{opacity:.5;cursor:default}
+.mech.orange{box-shadow:inset 0 -3px 0 #f08a1c}.mech.green{box-shadow:inset 0 -3px 0 #2e9e55}
+.fork button{position:absolute;transform:translate(-50%,-50%);z-index:4;border:.25cqw solid #fff;border-radius:.8cqw;padding:.2cqw .9cqw;font:800 1.9cqw var(--display);text-transform:uppercase;background:var(--flag);color:var(--on-flag);box-shadow:0 .3cqw .8cqw rgba(0,0,0,.6);animation:nudge 1s ease-in-out infinite}
+@keyframes nudge{50%{transform:translate(-50%,-50%) scale(1.14)}}
+@media (prefers-reduced-motion:reduce){.fork button{animation:none}}
+.boardwrap .toast:has(img){display:flex;align-items:center;gap:1.2cqw;width:max-content;max-width:80%;text-align:left}
+.boardwrap .toast img{width:auto;height:6cqw}
+.notice{border:1px solid var(--flag);border-radius:8px;padding:5px 9px;font-size:13px}
+.grid2{display:grid;grid-template-columns:minmax(0,1.4fr) repeat(2,minmax(0,1fr));gap:6px}
+.stat{background:var(--panel2);border-radius:8px;padding:3px 6px;min-width:0}
+.stat b{display:block;font:700 19px var(--display);font-variant-numeric:tabular-nums}
+.stat span{display:block;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.chips{display:flex;flex-wrap:wrap;gap:5px}
+.chips:empty{display:none}
+.chip{border:1px solid var(--line);background:var(--panel2);border-radius:999px;padding:0 8px;font-size:12px}
+.chip.bad{border-color:var(--red);color:#ff9a92}
+.chip.spons{border-color:var(--flag);color:var(--flag);padding:0 3px;font-size:11px}
+.col.info table .chip{padding:0 3px;font-size:11px}
+.col.info th,.col.info td{padding-left:2px;padding-right:2px}
+@media (max-width:1400px){.col.info td{font-size:13px}.col.info th{font-size:10px;letter-spacing:0}.col.info .mini{width:13px;height:18px}.col.info .card{padding-left:7px;padding-right:7px}}
+.chip.good{border-color:var(--ok);color:#8be3ad}
+.btn{border:0;border-radius:8px;padding:6px 12px;font:700 16px var(--display);letter-spacing:.04em;text-transform:uppercase;background:var(--flag);color:var(--on-flag)}
+.btn.alt{background:var(--panel2);color:var(--ink);border:1px solid var(--line)}
+.btn.sm{padding:3px 9px;font-size:15px}
+.btn:disabled{opacity:.4;cursor:default}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.row>.grow{flex:1;min-width:0}
+.dice{display:flex;gap:8px}
+.die{width:36px;height:36px;border-radius:8px;display:grid;place-items:center;font:800 23px var(--display);border:2px solid rgba(0,0,0,.35);animation:roll .35s ease-out}
+@keyframes roll{from{transform:rotate(-80deg) scale(.6);opacity:.2}}
+.die.white{background:#fff;color:#111}.die.red{background:#d9302a;color:#fff}.die.orange{background:#f08a1c;color:#1a0f00}.die.green{background:#2e9e55;color:#fff}
+.hand{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:6px}
+.tile{background:var(--panel2);border:1px solid var(--line);border-top:4px solid var(--muted);border-radius:8px;padding:4px 6px;text-align:left;display:flex;flex-direction:column;gap:2px}
+.hand.full .tile span{display:block}
+.tile b{font:700 15px var(--display);text-transform:uppercase;line-height:1.05}
+.tile span{font-size:11px;color:var(--muted);line-height:1.2}
+.tile.attack{border-top-color:var(--red)}.tile.boost{border-top-color:var(--ok)}.tile.fix{border-top-color:#4ea1ff}.tile.chance{border-top-color:var(--flag)}
+.tile[aria-pressed="true"]{outline:3px solid var(--flag)}
+.tile:disabled{opacity:.45;cursor:default}
+table{width:100%;border-collapse:collapse}
+th{font:600 11px var(--body);text-transform:uppercase;letter-spacing:.04em;color:var(--muted);text-align:left;padding:1px 4px}
+td{white-space:nowrap;padding:2px 4px;font-size:14px;border-top:1px solid var(--line);font-variant-numeric:tabular-nums;vertical-align:middle}
+td.r,th.r{text-align:right}
+td.name{max-width:0;width:100%;overflow:hidden;text-overflow:ellipsis}
+tr.now td{background:rgba(244,194,13,.1)}
+.log{flex:1;min-height:0;font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:2px;overflow:auto}
+.log>div{flex-shrink:0}
+.log div:last-child{color:var(--ink)}
+.small{font-size:13px;color:var(--muted)}
+.small a{color:inherit}
+.scrim{position:fixed;inset:0;background:rgba(8,10,14,.82);display:grid;grid-template-rows:minmax(0,1fr);place-items:center;padding:10px;z-index:20}
+.modal{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 18px;width:min(640px,100%);display:flex;flex-direction:column;gap:10px;max-height:100%;overflow:auto}
+.modal>*{flex-shrink:0}
+.modal.wide{width:min(760px,100%)}
+.modal h2{font-size:26px;text-transform:uppercase;font-style:italic;font-weight:800}
+label.f{display:flex;flex-direction:column;gap:3px;font-size:13px;color:var(--muted)}
+input[type=text],input[type=number],select{background:var(--asphalt);border:1px solid var(--line);border-radius:8px;padding:5px 8px;color:var(--ink);min-width:0;width:100%}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{background:var(--panel2);border:0;padding:6px 14px;font:700 17px var(--display)}
+.seg button[aria-pressed="true"]{background:var(--flag);color:var(--on-flag)}
+.players{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:8px 16px}
+.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+.fieldbox{display:flex;flex-direction:column;min-width:0}
+div.f{display:flex;flex-direction:column;gap:3px;font-size:13px;color:var(--muted)}
+.later{border:1px dashed var(--line);border-radius:8px;padding:5px 8px;color:var(--ink);font-size:14px}
+.pl{display:grid;grid-template-columns:22px minmax(0,1fr) minmax(0,1.3fr);gap:8px;align-items:center}
+.bar{height:8px;background:var(--panel2);border-radius:4px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--flag)}
+/* upright screens (phones, tablets held vertically): board on top, panel underneath; only the panel scrolls */
+@media (orientation:portrait){
+  .app{grid-template-columns:minmax(0,1fr);grid-template-rows:auto min(calc((100vw - 24px) * .81),52dvh) minmax(0,1fr)}
+  .top{flex-wrap:wrap;gap:6px}
+}
+/* less tall screens: tighter driver card so the whole turn still fits */
+@media (max-height:820px),(orientation:portrait){
+  .teamnote,.dice+.grow .small{display:none}
+  .stat{display:flex;align-items:baseline;gap:5px;overflow:hidden;white-space:nowrap}
+  .card h2 .mini{width:16px;height:22px}
+  .die{width:30px;height:30px;font-size:20px}
+  .mech{padding-top:1px}.mech img{height:26px}
+}
+/* wider screens: keep the panel wide enough for its two columns */
+@media (orientation:landscape) and (min-width:1000px){.app{grid-template-columns:min(calc((100dvh - 64px) * 1.239),calc(100vw - 566px)) minmax(0,860px)}}
+/* short or upright screens: card tiles show the name only; the selected card is described under the hand */
+.seldesc{display:none;font-size:12px;color:var(--muted)}
+@media (max-height:760px),(orientation:portrait){.tile span{display:none}.seldesc{display:block}}
+@media (max-width:620px){.modal{gap:7px}.logo{font-size:20px}.logo i,.strip label{display:none}.strip{gap:5px}.top .tag{font-size:13px;padding:2px 7px}}
+</style>
+<link rel="stylesheet" href="phone.css">
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="logo"><i aria-hidden="true"></i>Crazy Racers</div>
+    <div class="strip" id="strip"></div>
+  </header>
+  <main>
+    <div class="boardwrap" id="boardwrap">
+      <img id="boardimg" src="board.jpg" alt="Crazy Racers circuit, Classic">
+      <div id="cars"></div>
+      <div class="fork" id="fork"></div>
+      <div class="toast" id="toast" role="status" hidden></div>
+    </div>
+  </main>
+  <aside class="side" id="side"></aside>
+</div>
+<div id="modal"></div>
+<div id="rotate"><b>Turn your phone upright</b><p>Crazy Racers is easiest to play that way.</p><button class="btn alt" data-act="sideways">Play sideways anyway</button></div>
+
+<script src="board.js"></script>
+<script src="circuits.js"></script>
+<script src="engine.js"></script>
+<script>
+'use strict';
+const {createGame, makeBot, cardInfo, mulberry32} = CR;
+const SEATS = [
+  {c:'#f08a1c', ink:'#1a0f00', n:'Orange'}, {c:'#27a85a', ink:'#fff', n:'Green'}, {c:'#f0d21b', ink:'#1a1500', n:'Yellow'},
+  {c:'#dc3a2e', ink:'#fff', n:'Red'}, {c:'#3563d6', ink:'#fff', n:'Blue'}, {c:'#8f4cc2', ink:'#fff', n:'Purple'}
+];
+const TYPES = [['human','Human'],['none','Bot, no mechanics'],['amateur','Bot, amateur team'],['pro','Bot, pro team']];
+const MAX_LENGTH = 20;   // highest number of races, or of laps, in a custom game
+const PRESETS = {quick:{races:1,laps:2,label:'Quick: 1 race, 2 laps'}, standard:{races:3,laps:3,label:'Standard: 3 races, 3 laps'}, full:{races:7,laps:5,label:'Rule book: 7 races, 5 laps'}};
+let game = null;
+const UI = {speed:'normal', pending:null, sel:null, dice:null, toast:'', cur:null, modal:'setup', place:null, humans:0, lab:null,
+  setup:{n:3, names:['You','Bot A','Bot B','Bot C','Bot D','Bot E'], types:['human','none','none','none','none','none'], circuit:'classic', circuits:[], preset:'quick', races:1, laps:2}};
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt = n => Math.round(n).toLocaleString('en-US');
+const sleep = ms => ms > 0 ? new Promise(r => setTimeout(r, ms)) : Promise.resolve();
+const STEP = {slow:420, normal:230, fast:90, instant:0};
+const PAUSE = {slow:1400, normal:800, fast:300, instant:0};
+const seat = p => SEATS[p.id];
+const carSrc = i => `assets/cars/${SEATS[i].n.toLowerCase()}.png`;
+const carIcon = i => `<img class="mini" src="${carSrc(i)}" alt="${SEATS[i].n} car">`;
+const chipOf = p => carIcon(p.id);
+
+// ---------- sounds ----------
+// what plays when: [file in assets/sounds, start at (s), length (s), volume, loops until stopped]
+const SOUNDS = {
+  grid:['trackside',1,3,.5], go:['lights-out',1,22,.45,true], drive:['driving',.6,2,.45], turbo:['turbo',0,2.5,.55],
+  problem:['problem',0,2.2,.5], pit:['pit',2,2.4,.6], bonus:['bonus',.2,1.8,.8], hire:['hire',0,1.15,.8],
+  finish:['finish',.9,2.6,.65], champion:['champion',1,7,.7], dice:['dice',.1,1.1,.9]
+};
+const AUDIO = {ctx:null, buffers:{}, live:{}, turn:0, played:[]};
+UI.sound = (() => { try { return localStorage.getItem('crazyracers.sound') !== 'off'; } catch { return true; } })();
+function soundFile(file){
+  if(!AUDIO.buffers[file]) AUDIO.buffers[file] = fetch(`assets/sounds/${file}.mp3`).then(r => r.arrayBuffer()).then(b => AUDIO.ctx.decodeAudioData(b)).catch(() => null);
+  return AUDIO.buffers[file];
+}
+// browsers only allow sound after a click, so this runs on the first one
+function audioReady(){
+  if(!UI.sound || !window.AudioContext) return;
+  if(!AUDIO.ctx){
+    AUDIO.ctx = new AudioContext();
+    ['dice', 'driving'].forEach(soundFile);   // the two heard on every turn; the others load when first needed
+  }
+  if(AUDIO.ctx.state === 'suspended') AUDIO.ctx.resume();
+}
+async function sfx(key){
+  if(!UI.sound || !AUDIO.ctx) return;
+  const [file, from, length, volume, loops] = SOUNDS[key], turn = AUDIO.turn;
+  const buffer = await soundFile(file);
+  if(!buffer || turn !== AUDIO.turn || (loops && !UI.gridWait)) return;
+  if(AUDIO.live[key]) AUDIO.live[key].src.stop();
+  const ctx = AUDIO.ctx, src = ctx.createBufferSource(), gain = ctx.createGain(), now = ctx.currentTime;
+  src.buffer = buffer; src.connect(gain); gain.connect(ctx.destination);
+  if(loops){
+    src.loop = true; src.loopStart = from; src.loopEnd = from + length;
+    gain.gain.setValueAtTime(0, now); gain.gain.linearRampToValueAtTime(volume, now + .4); src.start(now, from);
+  } else {
+    gain.gain.setValueAtTime(volume, now); gain.gain.setValueAtTime(volume, now + length - .4); gain.gain.linearRampToValueAtTime(0, now + length);
+    src.start(now, from, length);
+  }
+  AUDIO.live[key] = {src, gain, volume}; AUDIO.played.push(key); AUDIO.played.splice(0, AUDIO.played.length - 200);
+}
+// fade out one sound
+function stopSfx(key){
+  const s = AUDIO.live[key]; if(!s) return;
+  delete AUDIO.live[key];
+  const now = AUDIO.ctx.currentTime;
+  s.gain.gain.cancelScheduledValues(now); s.gain.gain.setValueAtTime(s.volume, now); s.gain.gain.linearRampToValueAtTime(0, now + .5);
+  s.src.stop(now + .5);
+}
+function stopSounds(){ AUDIO.turn++; Object.values(AUDIO.live).forEach(s => s.src.stop()); AUDIO.live = {}; }
+// at Instant speed the bots stay quiet, otherwise their sounds pile up
+const sfxFor = (p, key) => { if(!(p.isBot && UI.speed === 'instant')) sfx(key); };
+
+// ---------- board tokens ----------
+// the classic board plus the circuits drawn by tools/make_circuits.js; BOARD is always the one in use
+const TRACKS = {classic:Object.assign({name:'Classic', image:'board.jpg'}, BOARD), ...(window.CIRCUITS || {})};
+function showBoard(track){
+  window.BOARD = track;
+  const img = $('boardimg'); img.src = BOARD.image; img.alt = 'Crazy Racers circuit, ' + BOARD.name;
+}
+function useCircuit(id){ UI.setup.circuit = TRACKS[id] ? id : 'classic'; showBoard(TRACKS[UI.setup.circuit]); }
+const raceCount = () => (PRESETS[UI.setup.preset] || UI.setup).races;
+// the circuit of each race; races not chosen yet go round the circuits, starting with the one on screen
+function raceCircuits(){
+  const keys = Object.keys(TRACKS), first = keys.indexOf(UI.setup.circuit), list = UI.setup.circuits;
+  return Array.from({length:raceCount()}, (_, i) => list[i] || keys[(first + i) % keys.length]);
+}
+const circuitOptions = chosen => Object.entries(TRACKS).map(([k, t]) => `<option value="${k}" ${chosen === k ? 'selected' : ''}>${t.name}: ${t.main.length} squares, lap cost ${t.main.reduce((a, c) => a + c.cost, 0)}</option>`).join('');
+// in the New game window: one race picks its circuit here, several races pick theirs on the next screen
+const circuitField = () => raceCount() === 1
+  ? `<label class="f" for="circuit">Circuit<select id="circuit">${circuitOptions(UI.setup.circuit)}</select></label>`
+  : `<div class="f"><span>Circuits</span><span class="later">One per race, chosen next</span></div>`;
+const startLabel = () => raceCount() === 1 ? 'Start the championship' : 'Next: choose circuits';
+const BW = BOARD.w, BH = BOARD.h;   // every board has the same size
+function cellOf(p){ const c = (p.pos.path === 'main' ? BOARD.main : BOARD.pit)[p.pos.idx]; return c; }
+function buildCars(){
+  $('cars').innerHTML = game.G.players.map(p => `<div class="car" id="car${p.id}" title="${esc(p.name)}"><img src="${carSrc(p.id)}" alt="${esc(p.name)}, ${seat(p).n} car"></div>`).join('');
+}
+// direction of travel on a square, as a rotation in degrees (the car pictures point up)
+function heading(path, i){
+  const m = BOARD.main, pit = BOARD.pit, n = m.length, T = CR.layout(BOARD), own = (path === 'main' ? m : pit)[i];
+  if(own.a != null) return own.a;   // drawn circuits record the direction of each square
+  const prev = path === 'main' ? m[(i - 1 + n) % n] : i > 0 ? pit[i - 1] : m[T.entry];
+  const next = path === 'main' ? m[(i + 1) % n] : i < pit.length - 1 ? pit[i + 1] : m[T.exit];
+  return Math.atan2(next.y - prev.y, next.x - prev.x) * 180 / Math.PI + 90;
+}
+// where car i of n sharing a square sits: [forward, sideways, size], offsets in % of the board width
+function slot(i, n, inPit){
+  if(inPit) return n === 1 ? [0, 0, .68] : [((n - 1) / 2 - i) * (n === 2 ? 3.6 : 2.2), 0, n === 2 ? .62 : .44];
+  if(n === 1) return [0, 0, 1];
+  const rows = Math.ceil(n / 2), gap = [0, 3.8, 3][rows - 1], size = [.84, .66, .54][rows - 1];
+  return [((rows - 1) / 2 - Math.floor(i / 2)) * gap, (i % 2 ? 1 : -1) * [1.6, 1.35, 1.15][rows - 1], size];
+}
+// the starting grid: is this car still waiting on the square it was given for the start?
+function onStartSlot(p){
+  return ['grid', 'sponsors', 'race'].includes(game.G.phase) && p.crossings === 0 && p.pos.path === 'main'
+    && p.pos.idx === BOARD.main.length - 1 - Math.floor(p.grid / 2);
+}
+// staggered like the brackets painted on the board: the better placed car in the upper lane, half a car ahead
+const gridSlot = place => place % 2 ? [-.45, 1.55, .8] : [1.6, -1.95, .8];
+// put the cars straight onto their squares, for a new start (gliding there would cut across the grass)
+function snapCars(){
+  const box = $('cars'); box.classList.add('snap'); placeCars(); box.offsetWidth; box.classList.remove('snap');
+}
+function placeCars(){
+  if(!game) return;
+  $('cars').style.setProperty('--hop', Math.min(200, STEP[UI.speed]) + 'ms');   // each hop ends before the next begins
+  const groups = {};
+  game.G.players.forEach(p => { const k = p.pos.path + p.pos.idx; (groups[k] = groups[k] || []).push(p); });
+  Object.values(groups).forEach(list => list.forEach((p, i) => {
+    const el = $('car' + p.id); if(!el) return;
+    const c = cellOf(p), target = heading(p.pos.path, p.pos.idx), rad = (target - 90) * Math.PI / 180;
+    const [fwd, side, size] = list.every(onStartSlot) ? gridSlot(p.grid) : slot(i, list.length, p.pos.path === 'pit');
+    const dx = fwd * Math.cos(rad) - side * Math.sin(rad), dy = fwd * Math.sin(rad) + side * Math.cos(rad);
+    // turn the short way round
+    const last = el.dataset.rot === undefined ? target : +el.dataset.rot;
+    const rot = last + ((target - last) % 360 + 540) % 360 - 180;
+    el.dataset.rot = rot;
+    el.style.left = `calc(${c.x / BW * 100}% + ${dx}cqw)`;
+    el.style.top = `calc(${c.y / BH * 100}% + ${dy}cqw)`;
+    el.style.transform = `rotate(${rot}deg) scale(${size})`;
+    el.classList.toggle('out', p.bankrupt);
+    el.classList.toggle('now', UI.cur === p && !p.bankrupt);
+  }));
+}
+function toast(t, picture){ UI.toast = t; const el = $('toast'); el.textContent = t; if(picture){ const im = new Image(); im.src = picture; im.alt = ''; el.prepend(im); } el.hidden = !t; }
+
+// ---------- agents ----------
+function ask(q){
+  UI.pending = q; UI.sel = null; render();
+  return new Promise(res => { q.resolve = v => { UI.pending = null; UI.sel = null; res(v); render(); }; });
+}
+function humanAgent(){
+  return {
+    cardPhase: ctx => ask({type:'card', ctx}),
+    pitEntry: ctx => ask({type:'pit', ctx}),
+    useChance: ctx => ask({type:'chance', ctx}),
+    buySponsor: ctx => ask({type:'sponsor', ctx}),
+    placeSponsors: ctx => { UI.place = {}; return ask({type:'place', ctx}); },
+    discard: ctx => ask({type:'discard', ctx})
+  };
+}
+
+// ---------- engine hooks ----------
+const hooks = {
+  log(){ },
+  async emit(t, d, G){
+    const human = d && d.p && !d.p.isBot;
+    switch(t){
+      case 'raceStart': {
+        UI.dice = null; UI.cur = null; showBoard(G.board); snapCars();
+        const msg = G.rules.races > 1 ? `Race ${G.race} of ${G.rules.races}: ${BOARD.name}` : '';
+        toast(msg); render(); if(msg){ await sleep(PAUSE[UI.speed] * 1.6); toast(''); }
+        break; }
+      case 'trialStart': sfx('grid'); toast('Qualifying lap: first across the line takes pole.'); snapCars(); render(); await sleep(PAUSE[UI.speed]); break;
+      case 'turnStart':
+        UI.cur = d.p; UI.dice = null; render();
+        if(human && UI.humans > 1 && UI.speed !== 'instant' && !G.trial){ await passModal(d.p); }   // nothing is secret in the qualifying lap
+        else await sleep(PAUSE[UI.speed] / 3);
+        break;
+      case 'roll':
+        // dice first; the engine sound is only for dice totals above 7, and waits until the car actually moves
+        UI.dice = {list:d.dice, sum:d.sum, bonus:d.bonus, cap:d.capital, trial:G.trial}; UI.lastWhy = ''; UI.driveDue = d.sum > 7; if(UI.gridWait && G.phase === 'race'){ UI.gridWait = false; stopSfx('go'); } sfxFor(d.p, 'dice'); render(); await sleep(human ? 800 : PAUSE[UI.speed]); break;
+      case 'move':
+        if(UI.driveDue && ['step', 'chance', 'trial'].includes(d.why)){ UI.driveDue = false; sfxFor(d.p, 'drive'); }
+        if(d.why !== UI.lastWhy && (d.why === 'bonus' || d.why === 'malus')) sfxFor(d.p, d.why === 'bonus' ? 'bonus' : 'problem');
+        if(d.p.pos.path === 'pit' && d.p.pos.idx === 0 && ['step', 'chance'].includes(d.why)) sfxFor(d.p, 'pit');
+        UI.lastWhy = d.why; placeCars(); render(); await sleep(STEP[UI.speed]); break;
+      case 'event': toast(d.p.name + ': ' + d.ev.text); render(); await sleep(human ? 1900 : PAUSE[UI.speed] * 1.4); toast(''); break;
+      case 'card': { const ci = cardInfo(d.card); if(d.card.t === 'turbo') sfxFor(d.p, 'turbo'); if(d.card.t === 'prob') sfxFor(d.p, 'problem'); toast(d.p.name + ' plays ' + ci.title + (d.target && d.target !== d.p ? ' on ' + d.target.name : '')); render(); await sleep(PAUSE[UI.speed]); toast(''); break; }
+      case 'hire': {
+        const n = d.p.hired, msg = `${d.p.name}: mechanic ${n} joins the team` + (n === 3 ? '. Orange die unlocked!' : n === 5 ? '. Green die unlocked!' : '');
+        sfxFor(d.p, 'hire'); toast(msg, `assets/mechanics/${n}.png`); setTimeout(() => { if(UI.toast === msg) toast(''); }, 2000);
+        render(); await sleep(PAUSE[UI.speed] / 2); break; }
+      case 'draw': case 'sponsorBuy': render(); await sleep(PAUSE[UI.speed] / 4); break;
+      case 'bankrupt': toast(d.p.name + ' is bankrupt and out of the race.'); placeCars(); render(); await sleep(PAUSE[UI.speed] * 1.5); toast(''); break;
+      case 'finish': sfxFor(d.p, 'finish'); toast(d.p.name + ' takes the chequered flag!'); render(); await sleep(PAUSE[UI.speed] * 1.4); toast(''); break;
+      case 'grid': UI.gridWait = true; sfx('go'); snapCars(); toast((G.race > 1 ? 'Grid from the last race: ' : 'Grid: ') + d.grid.map((p, i) => (i + 1) + '. ' + p.name).join('   ')); render(); await sleep(PAUSE[UI.speed] * 2.2); toast(''); break;
+      case 'sponsorsPlaced': render(); break;
+      case 'tieRoll': {
+        sfx('dice'); toast(`Tie for place ${d.place + 1}! Dice roll: ` + d.rolls.map(r => `${r.p.name} ${r.dice[0].v} + ${r.dice[1].v} = ${r.sum}`).join('  ·  ')); render();
+        const mine = d.rolls.some(r => !r.p.isBot);   // leave a person time to read it, even at Instant speed
+        await sleep(mine ? Math.max(3000, PAUSE[UI.speed] * 2) : PAUSE[UI.speed] * 2); toast(''); break; }
+      case 'raceGo': UI.cur = null; render(); toast('Lights out!'); await sleep(PAUSE[UI.speed]); toast(''); break;
+      case 'turnEnd': placeCars(); break;
+      case 'raceEnd': await new Promise(res => { UI.modal = {type:'result', res, rows:d.res, last: G.race >= G.rules.races, next: UI.boards[G.race % UI.boards.length].name}; render(); }); break;
+    }
+  }
+};
+function passModal(p){
+  return new Promise(res => { UI.modal = {type:'pass', p, res}; render(); });
+}
+
+// ---------- rendering ----------
+function laps(p){ const G = game.G; if(G.phase !== 'race' && G.phase !== 'result') return G.phase === 'trial' ? (p.crossings >= 1 ? 'Lap 1' : 'Grid') : 'Grid'; return p.finished ? 'Finished' : p.crossings < 1 ? 'Grid' : 'Lap ' + Math.min(p.crossings, G.rules.laps) + '/' + G.rules.laps; }
+function renderStrip(){
+  const G = game && game.G;
+  if(!G){ $('strip').innerHTML = ''; return; }
+  const ph = {trial:'Qualifying lap', grid:'Grid', sponsors:'Sponsors', race:'Race', result:'Result', done:'Championship over'}[G.phase] || '';
+  $('strip').innerHTML = `<span class="tag">${BOARD.name}</span><span class="tag hot">Race ${G.race}/${G.rules.races}</span><span class="tag">${ph}${G.phase === 'race' ? ' · round ' + G.round : ''}</span>
+    <label class="small" for="speed">Speed</label><select id="speed" style="width:auto">${Object.keys(STEP).map(k => `<option value="${k}" ${UI.speed === k ? 'selected' : ''}>${k[0].toUpperCase() + k.slice(1)}</option>`).join('')}</select>
+    <button class="btn alt sm" data-act="sound" aria-pressed="${UI.sound}">Sound ${UI.sound ? 'on' : 'off'}</button>
+    <button class="btn alt sm" data-act="menu">New game</button>`;
+}
+const dieName = {white:'White', red:'Red', orange:'Orange', green:'Green'};
+function playerCard(p){
+  const G = game.G, R = G.rules;
+  const second = p.hired >= 5 ? 'green' : p.hired >= 3 ? 'orange' : 'red';
+  const mods = p.mods.reduce((s, m) => s + m.n, 0);
+  return `<section class="card" aria-label="Current driver"><h2>${chipOf(p)}<span>${esc(p.name)}</span>${p.isBot ? '<span class="chip">bot</span>' : ''}<span class="chip" style="margin-left:auto">${laps(p)}</span></h2>
+  <div class="grid2"><div class="stat"><span>Cash</span><b>$${fmt(p.cash)}</b></div><div class="stat"><span>Points</span><b>${p.points}</b></div>
+  <div class="stat"><span>Dice</span><b>${p.problems.length ? '' : 'W + '}${dieName[second][0]}</b></div></div>
+  ${teamHTML(p)}
+  <div class="chips">${p.problems.map(k => `<span class="chip bad">${{tire:'Worn tyre',engine:'Engine',gear:'Gearbox'}[k]}</span>`).join('')}${mods ? `<span class="chip ${mods > 0 ? 'good' : 'bad'}">${mods > 0 ? '+' : ''}${mods} next roll</span>` : ''}${p.sponsorCards ? `<span class="chip">${p.sponsorCards} sponsor card${p.sponsorCards > 1 ? 's' : ''}</span>` : ''}${p.problems.length ? '<span class="chip">no white die</span>' : ''}</div>${UI.dice ? `<div aria-live="polite">${diceHTML()}</div>` : ''}</section>`;
+}
+// the driver's team: hired mechanics in colour, the next one is the hire button
+function teamHTML(p){
+  const R = game.G.rules, q = UI.pending, canHire = q && q.type === 'card' && q.ctx.p === p;
+  const slots = R.meccanos.map((m, i) => {
+    const die = i === 2 ? ' orange' : i === 4 ? ' green' : '', pic = `<img src="assets/mechanics/${i + 1}.png" alt="">`;
+    const about = `Mechanic ${i + 1}: $${fmt(m.hire)} to hire, $${fmt(m.salary)} salary per race`, price = '$' + m.hire / 1000 + 'k';
+    if(i === p.hired && canHire) return `<button class="mech${die}" data-act="hire" title="${about}" aria-label="Hire. ${about}" ${p.cash >= m.hire ? '' : 'disabled'}>${pic}<span>Hire ${price}</span></button>`;
+    return `<div class="mech${i < p.hired ? ' in' : ''}${die}" title="${about}">${pic}<span>${i < p.hired ? 'In team' : price}</span></div>`;
+  }).join('');
+  const next = R.meccanos[p.hired], need = p.hired < 3 ? 3 - p.hired : 5 - p.hired;
+  const note = next ? `Next: $${fmt(next.hire)}, salary $${fmt(next.salary)} per race. ${need} more for the ${p.hired < 3 ? 'Orange' : 'Green'} die.` : 'Full team: you roll the Green die.';
+  return `<div class="team" role="group" aria-label="Team of mechanics">${slots}</div><p class="small teamnote">${note}</p>`;
+}
+function diceHTML(){
+  const d = UI.dice; if(!d) return '';
+  return `<div class="row"><div class="dice">${d.list.map(x => `<div class="die ${x.k}" title="${dieName[x.k]} die">${x.v}</div>`).join('')}</div>
+   <div class="grow"><b class="num" style="font:700 22px var(--display)">${d.trial ? d.sum + ' squares' : d.cap + ' movement points'}</b><div class="small">${d.bonus ? 'Dice ' + d.sum + ' ' + (d.bonus > 0 ? '+' : '') + d.bonus + ' from cards/events' : d.trial ? 'Qualifying lap: only the dice move the cars' : 'Each square costs 1 to 3 points'}</div></div></div>`;
+}
+function targetChips(p, c, i){
+  const G = game.G;
+  const list = G.players.filter(q => !q.bankrupt && !q.finished && (c.t === 'prob' ? q !== p && !q.problems.includes(c.k) : true));
+  if(!list.length) return '<p class="small">No valid target.</p>';
+  return `<p class="small">Choose the target:</p><div class="chips">${list.map(q => `<button class="btn alt sm" data-act="play" data-card="${i}" data-target="${q.id}">${chipOf(q)} ${esc(q.name)}${q === p ? ' (you)' : ''}</button>`).join('')}</div>`;
+}
+function forkOptions({pts, pitCost, trackCost, canChance}){
+  return {pit: pts >= pitCost ? 'Take the pit lane' : canChance ? 'Pit lane (needs Chance)' : 'Wait here for the pit lane',
+    track: pts >= trackCost ? 'Stay on the track' : 'Track (needs Chance)'};
+}
+// the same choice as two buttons placed on the board itself
+function renderFork(){
+  const q = UI.pending;
+  if(!q || q.type !== 'pit'){ $('fork').innerHTML = ''; return; }
+  const o = forkOptions(q.ctx);
+  const mark = (c, act, text, label) => `<button data-act="${act}" aria-label="${label}" title="${label}" style="left:${c.x / BW * 100}%;top:${c.y / BH * 100}%">${text}</button>`;
+  $('fork').innerHTML = mark(BOARD.pit[0], 'yes', 'Pit', o.pit) + mark(BOARD.main[CR.layout(BOARD).entry + 1], 'no', 'Track', o.track);
+}
+function actionHTML(){
+  const q = UI.pending; if(!q) return '';
+  const {G, p} = q.ctx, R = G.rules;
+  switch(q.type){
+    case 'card': {
+      const hand = p.hand.map((c, i) => {
+        const ci = cardInfo(c);
+        let ok = q.ctx.canPlay;
+        if(c.t === 'fix') ok = ok && p.problems.includes(c.k);
+        if(c.t === 'chance') ok = ok && p.problems.length > 0 && p.cash >= R.chanceFixCost;
+        return `<button class="tile ${ci.kind}" data-act="selcard" data-card="${i}" aria-pressed="${UI.sel === i}" title="${ci.desc}" ${ok ? '' : 'disabled'}><b>${ci.title}</b><span>${ci.desc}</span></button>`;
+      }).join('') || '<p class="small">No Course cards in hand.</p>';
+      let sel = '';
+      const about = UI.sel != null && p.hand[UI.sel] ? `<p class="seldesc">${cardInfo(p.hand[UI.sel]).desc}</p>` : '';
+      if(UI.sel != null && p.hand[UI.sel]){
+        const c = p.hand[UI.sel];
+        if(c.t === 'prob' || c.t === 'drive') sel = targetChips(p, c, UI.sel);
+        else if(c.t === 'chance') sel = `<p class="small">Pay $${fmt(R.chanceFixCost)} with this card to remove one problem:</p><div class="chips">${p.problems.map(k => `<button class="btn sm" data-act="play" data-card="${UI.sel}" data-fix="${k}">Fix ${{tire:'worn tyre', engine:'engine', gear:'gearbox'}[k]}</button>`).join('')}</div>`;
+        else sel = `<button class="btn" data-act="play" data-card="${UI.sel}">Play ${cardInfo(c).title}</button>`;
+      }
+      return `<section class="card"><div class="row"><h2 class="grow">Card phase</h2><button class="btn" data-act="roll">Roll the dice</button></div>
+        <p class="small">${q.ctx.canPlay ? 'You may play one Course card before you roll.' : 'You have played your card for this turn.'}</p>
+        <div class="hand">${hand}</div>${about}${sel}
+        </section>`;
+    }
+    case 'pit': {
+      const o = forkOptions(q.ctx);
+      const T = CR.layout(BOARD), sum = list => list.reduce((t, c) => t + c.cost, 0);
+      const whole = sum(BOARD.pit) + BOARD.main[T.exit].cost;
+      const track = sum(BOARD.main.slice(T.entry + 1)) + sum(BOARD.main.slice(0, T.exit + 1));
+      return `<section class="card"><h2>Fork: which way?</h2>
+        <p>You have <b>${q.ctx.pts} movement point${q.ctx.pts === 1 ? '' : 's'}</b>. Next square: pit lane ${q.ctx.pitCost}, track ${q.ctx.trackCost}.</p>
+        <p class="small">Entering the pit lane repairs all your car problems at once. Until the two ways meet again, the pit lane costs ${whole} points and the track ${track}.</p>
+        <div class="row"><button class="btn" data-act="yes">${o.pit}</button><button class="btn alt" data-act="no">${o.track}</button></div></section>`;
+    }
+    case 'chance':
+      return `<section class="card"><h2>Use Chance?</h2><p>You have ${q.ctx.pts} point${q.ctx.pts === 1 ? '' : 's'} left and the next square costs ${q.ctx.cost}. A Chance card moves you onto it.</p>
+        <div class="row"><button class="btn" data-act="yes">Use Chance</button><button class="btn alt" data-act="no">Keep it</button></div></section>`;
+    case 'sponsor':
+      return `<section class="card"><h2>Sponsor square</h2><p>Buy a Sponsor card for $${fmt(R.sponsorCost)}? You place it on a driver before a race and earn when that driver finishes high.</p>
+        <div class="row"><button class="btn" data-act="yes">Buy</button><button class="btn alt" data-act="no">No thanks</button></div></section>`;
+    case 'discard':
+      return `<section class="card"><h2>Hand limit: ${R.maxHand}</h2><p class="small">Choose a card to discard.</p><div class="hand full">${q.ctx.hand.map((c, i) => `<button class="tile ${cardInfo(c).kind}" data-act="discard" data-card="${i}" title="${cardInfo(c).desc}"><b>${cardInfo(c).title}</b><span>${cardInfo(c).desc}</span></button>`).join('')}</div></section>`;
+    case 'place': {
+      const placing = Object.values(UI.place).reduce((a, b) => a + b, 0), left = p.sponsorCards - placing, room = left > 0 && placing < R.sponsorMaxPlaced;
+      return `<section class="card"><h2>Place sponsors</h2><p class="small">${esc(p.name)}: ${left} card${left === 1 ? '' : 's'} in hand, ${placing} of ${R.sponsorMaxPlaced} placed for this race. Max ${R.sponsorMaxPerCar} per car. You earn from the sponsored car's finishing place.</p>
+        ${G.players.filter(x => !x.bankrupt).map(x => { const have = G.plots.filter(pl => pl.target === x.id).length + (UI.place[x.id] || 0);
+          return `<div class="row">${chipOf(x)}<span class="grow">${esc(x.name)}${x === p ? ' (you)' : ''}</span><span class="num">${UI.place[x.id] || 0}</span>
+          <button class="btn alt sm" data-act="spm" data-target="${x.id}" aria-label="Remove sponsor from ${esc(x.name)}" ${UI.place[x.id] ? '' : 'disabled'}>−</button>
+          <button class="btn alt sm" data-act="spp" data-target="${x.id}" aria-label="Add sponsor to ${esc(x.name)}" ${room && have < R.sponsorMaxPerCar ? '' : 'disabled'}>+</button></div>`; }).join('')}
+        <button class="btn" data-act="confirmplace">Confirm</button></section>`;
+    }
+  }
+  return '';
+}
+function standingsHTML(){
+  const G = game.G;
+  const rows = G.players.slice().sort((a, b) => G.phase === 'race' || G.phase === 'result' || G.phase === 'trial' ? (a.bankrupt - b.bankrupt) || (b.finished - a.finished) || game.progress(b) - game.progress(a) : a.id - b.id);
+  return `<section class="card"><h2>Standings</h2><div style="overflow-x:auto"><table><thead><tr><th></th><th>Driver</th><th>Lap</th><th class="r" title="Race cards in hand, and sponsor cards">Cards</th><th class="r">Pts</th><th class="r">Cash</th></tr></thead><tbody>
+    ${rows.map((p, i) => `<tr class="${UI.cur === p ? 'now' : ''}"><td>${chipOf(p)}</td><td class="name" title="${esc(p.name)}">${esc(p.name)}${p.bankrupt ? ' <span class="chip bad">out</span>' : ''}${p.problems.length ? ' <span class="chip bad">!</span>' : ''}${p.hired ? ` <span class="chip">M${p.hired}</span>` : ''}</td><td>${p.bankrupt ? '-' : laps(p).replace('Lap ', '').replace('Finished', 'Done')}</td><td class="r" title="${p.hand.length} race card${p.hand.length === 1 ? '' : 's'}, ${p.sponsorCards} sponsor card${p.sponsorCards === 1 ? '' : 's'}">${p.hand.length}${p.sponsorCards ? ` <span class="chip spons">S${p.sponsorCards}</span>` : ''}</td><td class="r">${p.points}</td><td class="r">$${fmt(p.cash)}</td></tr>`).join('')}
+    </tbody></table></div></section>`;
+}
+function render(){
+  renderStrip(); renderFork();
+  const side = $('side');
+  if(!game){ side.innerHTML = ''; renderModal(); return; }
+  const scrolls = [...side.querySelectorAll('.cols,.col')].map(el => el.scrollTop);
+  const G = game.G, p = UI.pending ? UI.pending.ctx.p : UI.cur;
+  let html = '';
+  if(p){ html += playerCard(p); }
+  if(p && !p.isBot && G.phase === 'race' && !p.finished && G.players.every(q => q === p || q.finished || q.bankrupt))
+    html += '<p class="notice">Final turn: a car finished in this round. Cross the line and go farther than it to get ahead.</p>';
+  html += actionHTML();
+  if(!UI.pending && p && p.isBot && G.phase !== 'done') html += `<p class="small">${esc(p.name)} is driving…</p>`;
+  const turnHTML = html;
+  html = standingsHTML();
+  const last = G.log.slice(-7);
+  html += `<section class="card logcard"><h2>Race log</h2><div class="log" id="log" aria-live="polite">${last.map(l => `<div>${esc(l)}</div>`).join('')}</div></section>`;
+  side.innerHTML = `<div class="cols"><div class="col turn">${turnHTML}</div><div class="col info">${html}</div></div>`;
+  side.querySelectorAll('.cols,.col').forEach((el, i) => { el.scrollTop = scrolls[i] || 0; });
+  const lc = side.querySelector('.logcard'); lc.style.visibility = lc.clientHeight < 56 ? 'hidden' : '';
+  const lg = $('log'); lg.scrollTop = lg.scrollHeight;
+  placeCars(); renderModal();
+}
+
+// ---------- modals ----------
+function renderModal(){
+  const m = UI.modal, el = $('modal');
+  if(!m){ el.innerHTML = ''; return; }
+  if(m === 'setup'){
+    const s = UI.setup;
+    el.innerHTML = `<div class="scrim"><div class="modal wide" role="dialog" aria-modal="true" aria-label="New game">
+      <h2>Crazy Racers</h2><p class="small intro">Digital prototype of the board game. Cars can share a square, turn order follows the grid, unused movement points are lost.</p>
+      <div class="row"><span>Drivers</span><div class="seg" id="segn">${[2,3,4,5,6].map(n => `<button data-act="setn" data-v="${n}" aria-pressed="${s.n === n}">${n}</button>`).join('')}</div></div>
+      <div class="players">${Array.from({length:s.n}, (_, i) => `<div class="pl">${carIcon(i)}<input type="text" id="nm${i}" value="${esc(s.names[i])}" maxlength="14" aria-label="Name of ${SEATS[i].n} driver"><select id="ty${i}" aria-label="Type of ${SEATS[i].n} driver">${TYPES.map(([v, l]) => `<option value="${v}" ${s.types[i] === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>`).join('')}</div>
+      <div class="fields"><div id="circuitfield" class="fieldbox">${circuitField()}</div>
+      <label class="f" for="preset">Length<select id="preset">${Object.entries(PRESETS).map(([k, v]) => `<option value="${k}" ${s.preset === k ? 'selected' : ''}>${v.label}</option>`).join('')}<option value="custom" ${s.preset === 'custom' ? 'selected' : ''}>Custom: choose races and laps</option></select></label>
+      ${s.preset === 'custom' ? [['races', 'Races'], ['laps', 'Laps per race']].map(([k, label]) => `<label class="f" for="${k}">${label} (1 to ${MAX_LENGTH})<input type="number" id="${k}" min="1" max="${MAX_LENGTH}" step="1" inputmode="numeric" value="${s[k]}"></label>`).join('') : ''}</div>
+      <div class="row actions"><button class="btn" data-act="start" id="startbtn">${startLabel()}</button><button class="btn alt" data-act="lab">Balance lab</button></div>
+      <p class="small credits">The 16 Event cards and the Course card counts are placeholders until you design them. Car art designed by <a href="http://www.freepik.com">Freepik</a>; mechanic art designed by <a href="http://www.freepik.com">brgfx / Freepik</a>.</p></div></div>`;
+  } else if(m.type === 'pass'){
+    el.innerHTML = `<div class="scrim"><div class="modal" role="dialog" aria-modal="true"><h2>${chipOf(m.p)} ${esc(m.p.name)}, you're up</h2><p>Pass the device, then tap when only you can see the screen. Your hand is shown after this.</p><button class="btn" data-act="passok" id="passok">I'm ready</button></div></div>`;
+    const b = $('passok'); if(b) b.focus();
+  } else if(m.type === 'circuits'){
+    const list = raceCircuits();
+    el.innerHTML = `<div class="scrim"><div class="modal wide" role="dialog" aria-modal="true" aria-label="Choose the circuits"><h2>Choose the circuits</h2>
+      <p class="small">${list.length} races: pick a circuit for each one. A circuit can be used more than once.</p>
+      <div class="fields">${list.map((k, i) => `<label class="f" for="rc${i}">Race ${i + 1}<select id="rc${i}">${Object.entries(TRACKS).map(([v, t]) => `<option value="${v}" ${v === k ? 'selected' : ''}>${t.name}</option>`).join('')}</select></label>`).join('')}</div>
+      <p class="small">${Object.values(TRACKS).map(t => `${t.name}: ${t.main.length} squares, lap cost ${t.main.reduce((a, c) => a + c.cost, 0)}`).join(' · ')}</p>
+      <div class="row"><button class="btn" data-act="go" id="gobtn">Start the championship</button><button class="btn alt" data-act="samecircuit">Use race 1's circuit for all</button><button class="btn alt" data-act="back">Back</button></div></div></div>`;
+  } else if(m.type === 'result'){
+    const money = n => (n < 0 ? '−$' : '$') + fmt(Math.abs(n));
+    el.innerHTML = `<div class="scrim"><div class="modal wide" role="dialog" aria-modal="true"><h2>Race ${game.G.race} result: ${esc(BOARD.name)}</h2><div style="overflow-x:auto"><table class="results"><thead><tr><th>#</th><th>Driver</th><th class="r">Points</th><th class="r">Prize</th><th class="r">Sponsors</th><th class="r">Salaries</th><th class="r">Earnings</th><th class="r">Total</th></tr></thead><tbody>
+      ${m.rows.map(r => `<tr><td>${r.rank + 1}</td><td>${chipOf(r.p)} ${esc(r.p.name)}${r.p.bankrupt ? ' (bankrupt)' : ''}</td><td class="r">+${r.pts}</td><td class="r">$${fmt(r.prize)}</td><td class="r">$${fmt(r.sponsor)}</td><td class="r">${money(-r.salary)}${r.dismissed ? `<div class="small">${r.dismissed} dismissed: +$${fmt(r.severance)}</div>` : ''}</td><td class="r"><b>${money(r.prize + r.sponsor + r.severance - r.salary)}</b></td><td class="r"><b>${r.p.points}</b> pts · $${fmt(r.p.cash)}</td></tr>`).join('')}</tbody></table></div>
+      <p class="small">Earnings = prize + sponsor winnings − salaries, plus any severance received. Total is the money you now have.</p>
+      <button class="btn" data-act="resultok" id="resok">${m.last ? 'Final standings' : 'Next race: ' + esc(m.next)}</button></div></div>`;
+    const b = $('resok'); if(b) b.focus();
+  } else if(m.type === 'final'){
+    const f = m.final;
+    el.innerHTML = `<div class="scrim"><div class="modal" role="dialog" aria-modal="true"><h2>${chipOf(f[0])} ${esc(f[0].name)} is world champion</h2><table><thead><tr><th>#</th><th>Driver</th><th class="r">Points</th><th class="r">Wins</th><th class="r">Cash</th></tr></thead><tbody>
+      ${f.map((p, i) => `<tr><td>${i + 1}</td><td>${chipOf(p)} ${esc(p.name)}</td><td class="r">${p.points}</td><td class="r">${p.wins}</td><td class="r">$${fmt(p.cash)}</td></tr>`).join('')}</tbody></table>
+      <div class="row actions"><button class="btn" data-act="menu">New game</button><button class="btn alt" data-act="quit">Quit</button></div></div></div>`;
+  } else if(m.type === 'bye'){
+    el.innerHTML = `<div class="scrim"><div class="modal" role="dialog" aria-modal="true" aria-label="Game closed"><h2>Thanks for playing</h2><p>You have left the game. You can now close this tab.</p>
+      <div class="row actions"><button class="btn" data-act="menu" id="again">Play again</button></div></div></div>`;
+    const b = $('again'); if(b) b.focus();
+  } else if(m.type === 'lab'){
+    el.innerHTML = labHTML();
+  }
+}
+
+// ---------- balance lab ----------
+const LAB = {strat:['none','amateur','pro','none'], n:300, races:7, laps:5, running:false, done:0, res:null};
+function labHTML(){
+  const L = LAB;
+  const res = L.res ? `<table><thead><tr><th>Strategy</th><th class="r">Seats</th><th class="r">Champion</th><th class="r">Avg points</th><th class="r">Avg cash</th></tr></thead><tbody>
+    ${Object.entries(L.res).map(([k, a]) => `<tr><td>${TYPES.find(t => t[0] === k)[1].replace('Bot, ', '')}</td><td class="r">${a.n}</td><td class="r">${(100 * a.champ / L.done).toFixed(1)}%</td><td class="r">${(a.pts / a.n).toFixed(1)}</td><td class="r">$${fmt(a.cash / a.n)}</td></tr>`).join('')}</tbody></table>
+    <p class="small">${L.done} championships of ${L.races} races × ${L.laps} laps. Seats rotate between championships. A champion is counted once per championship, so compare the rate with the seat share.</p>` : '';
+  return `<div class="scrim"><div class="modal" role="dialog" aria-modal="true" aria-label="Balance lab"><h2>Balance lab</h2>
+    <p class="small">Bots play whole championships on the ${BOARD.name} circuit to test the rules. Change the lineup and see which strategy wins.</p>
+    <div class="fields">${L.strat.map((s, i) => `<label class="f" for="ls${i}">Seat ${i + 1}<select id="ls${i}">${TYPES.slice(1).map(([v, l]) => `<option value="${v}" ${s === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>`).join('')}</div>
+    <div class="row"><label class="f" for="ln">Championships<select id="ln">${[100, 300, 1000].map(n => `<option ${L.n === n ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+    <label class="f" for="lr">Races<select id="lr">${[1, 3, 7].map(n => `<option ${L.races === n ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+    <label class="f" for="ll">Laps<select id="ll">${[2, 3, 5].map(n => `<option ${L.laps === n ? 'selected' : ''}>${n}</option>`).join('')}</select></label></div>
+    ${L.running ? `<div class="bar" role="progressbar" aria-valuenow="${L.done}" aria-valuemax="${L.n}"><i style="width:${L.done / L.n * 100}%"></i></div>` : ''}
+    ${res}
+    <div class="row"><button class="btn" data-act="runlab" ${L.running ? 'disabled' : ''}>${L.running ? 'Running…' : 'Run simulation'}</button><button class="btn alt" data-act="labclose" ${L.running ? 'disabled' : ''}>Back</button></div></div></div>`;
+}
+async function runLab(){
+  const L = LAB; L.running = true; L.done = 0; L.res = {}; renderModal();
+  const colors = SEATS.map(s => s.n);
+  for(let g = 0; g < L.n; g++){
+    const rng = mulberry32(9000 + g);
+    const seats = L.strat.map((s, i) => L.strat[(i + g) % L.strat.length]);
+    const gm = createGame({board:BOARD, rng, noLog:true, rules:{races:L.races, laps:L.laps}, players:seats.map((s, i) => ({name:'S' + i, color:colors[i], agent:makeBot(s, rng), isBot:true}))});
+    seats.forEach((s, i) => gm.G.players[i]._s = s);
+    const final = await gm.runChampionship();
+    gm.G.players.forEach(p => { const a = L.res[p._s] = L.res[p._s] || {n:0, champ:0, pts:0, cash:0}; a.n++; a.pts += p.points; a.cash += p.cash; });
+    L.res[final[0]._s].champ++;
+    L.done = g + 1;
+    if(g % 10 === 9){ renderModal(); await sleep(0); await new Promise(r => setTimeout(r, 0)); }
+  }
+  L.running = false; renderModal();
+}
+
+// ---------- events ----------
+document.addEventListener('change', e => {
+  const t = e.target, s = UI.setup;
+  if(t.id === 'speed'){ UI.speed = t.value; return; }
+  if(UI.modal === 'setup'){
+    if(t.id.startsWith('nm')) s.names[+t.id.slice(2)] = t.value;
+    if(t.id.startsWith('ty')) s.types[+t.id.slice(2)] = t.value;
+    if(t.id === 'circuit') useCircuit(t.value);   // the board behind the window changes at once
+    if(t.id === 'preset'){
+      const from = PRESETS[s.preset]; if(t.value === 'custom' && from){ s.races = from.races; s.laps = from.laps; }   // start from the length just shown
+      s.preset = t.value; renderModal(); $('preset').focus();
+    }
+    // whole numbers within the limits; anything else keeps the previous value
+    if(t.id === 'races' || t.id === 'laps'){ const n = Math.round(+t.value); if(t.value.trim() && Number.isFinite(n)) s[t.id] = Math.min(MAX_LENGTH, Math.max(1, n)); t.value = s[t.id];
+      // update in place: redrawing the whole window here would swallow a click on the start button
+      $('circuitfield').innerHTML = circuitField(); $('startbtn').textContent = startLabel(); }
+  }
+  if(UI.modal && UI.modal.type === 'circuits' && t.id.startsWith('rc')){
+    s.circuits[+t.id.slice(2)] = t.value; showBoard(TRACKS[t.value]);   // preview behind the window
+  }
+  if(UI.modal && UI.modal.type === 'lab'){
+    if(t.id.startsWith('ls')) LAB.strat[+t.id.slice(2)] = t.value;
+    if(t.id === 'ln') LAB.n = +t.value; if(t.id === 'lr') LAB.races = +t.value; if(t.id === 'll') LAB.laps = +t.value;
+  }
+});
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-act]'); if(!b) return;
+  audioReady();
+  const a = b.dataset.act, q = UI.pending, v = b.dataset.v;
+  const idx = b.dataset.card != null ? +b.dataset.card : null, tg = b.dataset.target != null ? +b.dataset.target : null;
+  switch(a){
+    case 'sound': UI.sound = !UI.sound; try { localStorage.setItem('crazyracers.sound', UI.sound ? 'on' : 'off'); } catch {} if(UI.sound){ audioReady(); if(UI.gridWait) sfx('go'); } else stopSounds(); renderStrip(); break;
+    case 'setn': UI.setup.n = +v; renderModal(); break;
+    case 'menu': UI.modal = 'setup'; if(UI.pending){ /* abandon the running game */ } game = null; location.hash = ''; resetGame(); break;
+    case 'start': if(raceCount() === 1) startGame(); else { UI.setup.circuits = raceCircuits(); UI.modal = {type:'circuits'}; renderModal(); $('gobtn').focus(); } break;
+    case 'go': startGame(); break;
+    case 'samecircuit': UI.setup.circuits = raceCircuits().map((k, i, all) => all[0]); showBoard(TRACKS[UI.setup.circuits[0]]); renderModal(); break;
+    case 'back': useCircuit(UI.setup.circuit); UI.modal = 'setup'; renderModal(); break;
+    // browsers don't always let a page close its own tab, so the goodbye screen stays behind if they refuse
+    case 'quit': UI.modal = {type:'bye'}; resetGame(); window.close(); break;
+    case 'lab': UI.modal = {type:'lab'}; renderModal(); break;
+    case 'labclose': UI.modal = 'setup'; renderModal(); break;
+    case 'runlab': runLab(); break;
+    case 'passok': { const m = UI.modal; UI.modal = null; render(); m.res(); break; }
+    case 'resultok': { const m = UI.modal; UI.modal = null; render(); m.res(); break; }
+    case 'roll': q.resolve({type:'roll'}); break;
+    case 'hire': q.resolve({type:'hire'}); break;
+    case 'selcard': UI.sel = UI.sel === idx ? null : idx; render(); break;
+    case 'play': q.resolve({type:'play', card:idx, target:tg, fix:b.dataset.fix}); break;
+    case 'yes': q.resolve(true); break;
+    case 'no': q.resolve(false); break;
+    case 'discard': q.resolve(idx); break;
+    case 'spp': UI.place[tg] = (UI.place[tg] || 0) + 1; render(); break;
+    case 'spm': UI.place[tg] = Math.max(0, (UI.place[tg] || 0) - 1); render(); break;
+    case 'confirmplace': { const list = []; Object.entries(UI.place).forEach(([k, n]) => { for(let i = 0; i < n; i++) list.push(+k); }); q.resolve(list); break; }
+  }
+});
+
+let runToken = 0;
+function resetGame(){ runToken++; UI.gridWait = false; stopSounds(); useCircuit(UI.setup.circuit); game = null; UI.pending = null; UI.cur = null; UI.dice = null; toast(''); $('cars').innerHTML = ''; render(); }
+async function startGame(){
+  const s = UI.setup, pr = PRESETS[s.preset] || {races:s.races, laps:s.laps}, tok = ++runToken;
+  const rng = mulberry32((Date.now() & 0xffffff) + 1);
+  UI.humans = s.types.slice(0, s.n).filter(t => t === 'human').length;
+  const players = Array.from({length:s.n}, (_, i) => {
+    const human = s.types[i] === 'human';
+    return {name:(s.names[i] || SEATS[i].n).trim().slice(0, 14) || SEATS[i].n, color:SEATS[i].n, isBot:!human, agent:human ? humanAgent() : makeBot(s.types[i], rng)};
+  });
+  const halt = () => new Promise(() => {});
+  const mineOnly = {log(){}, async emit(t, d, G){ if(tok !== runToken) return halt(); await hooks.emit(t, d, G); if(tok !== runToken) return halt(); }};
+  UI.gridWait = false; stopSounds();
+  UI.boards = (pr.races === 1 ? [s.circuit] : raceCircuits()).map(k => TRACKS[k]);
+  UI.boards.forEach(t => { new Image().src = t.image; });   // fetch this championship's boards early, so changing race is instant
+  showBoard(UI.boards[0]);
+  game = createGame({boards:UI.boards, rng, hooks:mineOnly, rules:{races:pr.races, laps:pr.laps}, players});
+  const mine = game;
+  UI.modal = null; UI.cur = null; buildCars(); render();
+  try{
+    const final = await game.runChampionship();
+    if(runToken === tok){ sfx('champion'); UI.modal = {type:'final', final}; render(); }
+  }catch(err){ console.error(err); toast('Something went wrong: ' + err.message); }
+}
+render();
+</script>
+<script src="phone.js"></script>
+</body>
+</html>

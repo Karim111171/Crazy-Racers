@@ -1,0 +1,15 @@
+# Crazy Racers - digital prototype
+
+- index.html : playable UI (open with a local server, e.g. `python3 -m http.server`)
+- engine.js  : pure rules engine (no DOM), also runs in Node. Rules live in DEFAULT_RULES.
+- board.json / board.js : traced circuit (43-cell main loop + 7-cell pit lane, costs, symbols, x/y on 1600x1291 board.jpg)
+- board.jpg  : board image used by the UI
+- phone.js, phone.css : the layout for phones held upright (same game, different screen)
+- manifest.webmanifest, assets/icons : name and icon when added to a phone's home screen
+- circuits.js, assets/circuits/*.jpg : the extra circuits (made by tools/make_circuits.js, do not edit by hand)
+- docs/regles-du-jeu.html, docs/Regles-du-jeu.pdf : rule book in French; after editing the HTML run `node tools/make_rules_pdf.js`
+- tools/circuits.json : the shape of each extra circuit; edit it or add an entry, then run `node tools/make_circuits.js`
+- tools/sim.js, check.js : headless bot balance simulation and invariants (Node)
+- tools/*.py : scripts used to trace the board from the scan (OpenCV)
+
+Open points: 16 Event cards and Course card counts are placeholders; "TATAL"/"GOOD GEAR" logos are lookalikes to replace; mechanic salaries look too cheap vs dice benefit (pro team wins ~57%).

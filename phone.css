@@ -1,0 +1,138 @@
+/* Phone layout: used when the screen is narrow and held upright (phone.js adds body.phone).
+   Top bar, a board that follows the car, the driver, the current action, then three buttons. The page never scrolls. */
+html,body{overscroll-behavior:none}
+button,select,input,summary{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+
+body.phone{line-height:1.35}
+body.phone .app{display:flex;flex-direction:column;gap:0;max-width:none;height:100vh;height:100dvh;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+
+/* ---------- top bar ---------- */
+body.phone .top{flex:0 0 52px;height:52px;flex-wrap:nowrap;padding:0 6px;gap:6px}
+body.phone .logo{display:none}
+body.phone .strip{flex:1;flex-wrap:nowrap;gap:6px;min-width:0}
+.ph-icon{flex:0 0 44px;width:44px;height:44px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);display:grid;place-items:center;padding:0}
+.ph-icon svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.ph-title{flex:1;min-width:0;text-align:center;color:var(--ink);line-height:1.15}
+.ph-title b{display:block;font:700 19px var(--display);text-transform:uppercase;letter-spacing:.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ph-title span{display:block;font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* ---------- board ---------- */
+body.phone main{display:block;container-type:normal;position:relative;flex:1 1 0;min-height:0;overflow:hidden;touch-action:none;background:#0b0e12;user-select:none;-webkit-user-select:none}
+body.phone .boardwrap{position:absolute;left:0;top:0;border:0;border-radius:0;max-width:none;transition:transform .28s ease;will-change:transform}
+body.phone .boardwrap.still{transition:none}
+body.phone .boardwrap img{pointer-events:none}
+body.phone .fork button{min-width:64px;min-height:44px;font-size:max(18px,1.9cqw)}
+.ph-zoom{position:absolute;right:8px;bottom:8px;z-index:6;min-height:44px;padding:0 14px;border-radius:22px;border:2px solid #fff;background:rgba(18,21,27,.9);font:700 16px var(--display);text-transform:uppercase;letter-spacing:.04em}
+body.phone main>.toast{position:absolute;top:8px;bottom:auto;width:max-content;max-width:calc(100% - 16px);font-size:17px;line-height:1.25;padding:8px 12px;z-index:7;pointer-events:none}
+body.phone main>.toast:has(img){display:flex;align-items:center;gap:10px;text-align:left}
+body.phone main>.toast img{height:42px;width:auto}
+@media (prefers-reduced-motion:reduce){body.phone .boardwrap{transition:none}}
+
+/* ---------- bottom: driver, action, buttons ---------- */
+body.phone .side{flex:0 0 auto;container-type:normal;gap:0;background:var(--panel);border-top:1px solid var(--line)}
+#ph-driver{display:flex;align-items:center;gap:10px;padding:6px 10px;min-height:54px;border-bottom:1px solid var(--line)}
+#ph-driver:empty{display:none}
+#ph-driver .mini{width:26px;height:36px}
+.ph-who{flex:1;min-width:0}
+.ph-who b{display:block;font:700 20px var(--display);text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.1}
+.ph-who .chips{gap:4px;flex-wrap:nowrap;overflow:hidden}
+.ph-who .chip{white-space:nowrap}
+.ph-nums{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.ph-nums b{display:block;font:700 21px var(--display);line-height:1.1}
+.ph-nums span{font-size:12px;color:var(--muted)}
+#ph-action{display:flex;flex-direction:column;justify-content:center;gap:8px;padding:8px 10px;min-height:148px;max-height:46dvh;overflow:auto}
+#ph-action .card{background:none;border:0;padding:0;gap:6px}
+#ph-action .card h2{font-size:21px}
+#ph-action .card .row{flex-wrap:nowrap}
+#ph-action .card .row .btn{flex:1 1 0;min-height:52px}
+.ph-hint{font-size:13px;color:var(--muted);text-align:center;margin:0}
+.ph-cards{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x proximity;padding:2px;margin:-2px}
+.ph-card{flex:1 0 104px;max-width:180px;min-height:62px;scroll-snap-align:start;background:var(--panel2);border:1px solid var(--line);border-top:6px solid var(--muted);border-radius:10px;padding:6px 8px;font:700 17px var(--display);text-transform:uppercase;line-height:1.05}
+.ph-card.attack{border-top-color:var(--red)}.ph-card.boost{border-top-color:var(--ok)}.ph-card.fix{border-top-color:#4ea1ff}.ph-card.chance{border-top-color:var(--flag)}
+.ph-card.off{color:var(--muted);border-style:dashed;border-top-style:solid}
+.ph-roll{width:100%;min-height:58px;font-size:24px;border-radius:12px}
+.ph-wait{text-align:center;font:700 20px var(--display);text-transform:uppercase;color:var(--muted)}
+#ph-action .die{width:44px;height:44px;font-size:28px}
+#ph-nav{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:6px 8px 8px;border-top:1px solid var(--line)}
+#ph-nav:empty{display:none}
+#ph-nav button{min-height:46px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);font:700 17px var(--display);text-transform:uppercase;letter-spacing:.03em;position:relative}
+#ph-nav .dotmark{position:absolute;top:5px;right:8px;width:10px;height:10px;border-radius:50%;background:var(--flag)}
+
+/* ---------- panels that slide up ---------- */
+#sheet{display:none}
+body.phone #sheet:not(:empty){display:block;position:fixed;inset:0;z-index:15}
+.ph-scrim{position:absolute;inset:0;background:rgba(8,10,14,.66)}
+.ph-sheet{position:absolute;left:0;right:0;bottom:0;max-height:88dvh;display:flex;flex-direction:column;background:var(--panel);border-radius:18px 18px 0 0;border-top:3px solid var(--flag);animation:slideup .22s ease-out;padding-bottom:env(safe-area-inset-bottom)}
+.ph-sheet.again{animation:none}
+@keyframes slideup{from{transform:translateY(40%);opacity:.3}}
+@media (prefers-reduced-motion:reduce){.ph-sheet{animation:none}}
+.ph-sheethead{display:flex;align-items:center;gap:10px;padding:10px 12px 6px}
+.ph-sheethead h2{flex:1;font-size:24px;text-transform:uppercase}
+.ph-sheetbody{overflow:auto;padding:4px 12px 16px;display:flex;flex-direction:column;gap:10px;overscroll-behavior:contain}
+.ph-sheetbody>*{flex-shrink:0}
+.ph-sheetbody p{margin:0}
+.ph-sheetbody .card{background:none;border:0;padding:0}
+.ph-sheetbody .btn{min-height:52px}
+.ph-sheetbody .card h2{display:none}
+.ph-sheetbody .card.keep h2{display:flex}
+.ph-sheetbody table{font-size:15px}
+.ph-sheetbody td{padding:9px 3px;font-size:15px}
+.ph-sheetbody .mini{width:20px;height:28px}
+.ph-sheetbody .log{max-height:none;font-size:14px;gap:6px;overflow:visible}
+.ph-sheetbody .hand{grid-template-columns:repeat(2,minmax(0,1fr))}
+.ph-sheetbody .tile{min-height:64px;padding:8px}
+.ph-sheetbody .tile b{font-size:18px}
+.ph-sheetbody .tile span{display:block;font-size:13px}
+.ph-sheetbody .row .btn.sm{min-width:48px;min-height:48px;font-size:24px}
+.ph-sheetbody .row .num{font:700 22px var(--display);min-width:18px;text-align:center}
+.ph-desc{font-size:17px}
+.ph-why{border:1px solid var(--flag);border-radius:10px;padding:8px 10px}
+.ph-targets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.ph-targets .btn{display:flex;align-items:center;justify-content:center;gap:8px;min-width:0;overflow:hidden;white-space:nowrap}
+.ph-mech{display:grid;grid-template-columns:46px minmax(0,1fr) auto;gap:10px;align-items:center;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:6px 10px;min-height:66px}
+.ph-mech img{height:50px;max-width:46px;object-fit:contain;filter:grayscale(1);opacity:.4}
+.ph-mech.in{border-color:var(--ok)}.ph-mech.in img,.ph-mech.next img{filter:none;opacity:1}
+.ph-mech.next{border-color:var(--flag);border-width:2px}
+.ph-mech b{font:700 18px var(--display);text-transform:uppercase;display:block}
+.ph-mech span{font-size:13px;color:var(--muted)}
+.ph-mech .btn{min-height:48px;min-width:84px}
+.ph-die{font:700 12px var(--display);text-transform:uppercase;border-radius:6px;padding:1px 6px;margin-left:6px;vertical-align:2px}
+.ph-die.orange{background:#f08a1c;color:#1a0f00}.ph-die.green{background:#2e9e55;color:#fff}
+
+/* ---------- windows (new game, results, menu) fill the phone screen ---------- */
+body.phone .scrim{padding:0;grid-template-columns:minmax(0,1fr)}
+body.phone .modal,body.phone .modal.wide{width:100%;height:100%;max-height:100%;border:0;border-radius:0;gap:12px;
+  padding:calc(14px + env(safe-area-inset-top)) 14px calc(14px + env(safe-area-inset-bottom));align-content:start}
+body.phone .modal h2{font-size:28px}
+body.phone .modal .btn{min-height:52px}
+body.phone .modal input[type=text],body.phone .modal input[type=number],body.phone .modal select{min-height:46px;font-size:16px}
+body.phone .seg button{min-width:48px;min-height:46px;font-size:20px}
+body.phone .players{grid-template-columns:minmax(0,1fr);gap:8px}
+body.phone .pl{grid-template-columns:26px minmax(0,.8fr) minmax(0,1.35fr)}
+body.phone .pl select{padding-left:6px;padding-right:2px}
+body.phone #circuitfield,body.phone label.f[for=preset]{grid-column:1/-1}
+body.phone .pl .mini{width:24px;height:34px}
+body.phone .modal .intro{display:none}
+body.phone .modal [data-act=lab]{display:none}
+body.phone .modal .actions{position:sticky;bottom:calc(-14px - env(safe-area-inset-bottom));background:var(--panel);margin:auto -14px 0;padding:10px 14px calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--line);order:2}
+body.phone .modal .actions .btn{flex:1 1 100%}
+body.phone .modal .credits{order:1}
+body.phone .modal>.btn:last-child{margin-top:auto}
+.ph-res{background:var(--panel2);border-radius:10px;padding:8px 10px;display:flex;flex-direction:column;gap:4px}
+.ph-res header{display:flex;align-items:center;gap:8px;font:700 19px var(--display);text-transform:uppercase}
+.ph-res header .mini{width:20px;height:28px}
+.ph-res header span:last-child{margin-left:auto;color:var(--flag)}
+.ph-res dl{display:grid;grid-template-columns:auto 1fr auto 1fr;gap:1px 8px;margin:0;font-size:14px;font-variant-numeric:tabular-nums}
+.ph-res dt{color:var(--muted)}.ph-res dd{margin:0;text-align:right}
+.ph-res .total{border-top:1px solid var(--line);padding-top:4px;display:flex;justify-content:space-between;font-size:14px}
+.ph-speed{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.ph-speed .btn{padding:0 4px}
+
+/* ---------- phone held sideways ---------- */
+#rotate{display:none}
+@media (orientation:landscape) and (max-height:500px) and (pointer:coarse){
+  body:not(.keep-sideways) #rotate{display:grid;position:fixed;inset:0;z-index:40;background:var(--asphalt);place-content:center;justify-items:center;gap:14px;padding:20px;text-align:center}
+}
+#rotate b{font:italic 800 30px var(--display);text-transform:uppercase}
+#rotate .btn{min-height:48px}
