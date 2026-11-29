@@ -59,6 +59,7 @@ function camera(jump){
   wrap.classList.toggle('still', !!(jump || resized || PH.drag));
   wrap.style.width = w + 'px'; wrap.style.transform = `translate(${x}px,${y}px)`;
   PH.at = {x, y};
+  queueMicrotask(() => placeToast());   // a message on screen keeps clear of the road
   zoomBtn.hidden = !game; const label = PH.zoom ? L('Whole circuit', 'Circuit entier') : L('Follow car', 'Suivre la voiture'); if(zoomBtn.textContent !== label) zoomBtn.textContent = label;
 }
 // drag to look around; a simple tap switches between the close view and the whole circuit

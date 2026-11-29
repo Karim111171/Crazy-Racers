@@ -81,7 +81,7 @@ button.mech:disabled{opacity:.5;cursor:default}
 @keyframes nudge{50%{transform:translate(-50%,-50%) scale(1.14)}}
 @media (prefers-reduced-motion:reduce){.fork button{animation:none}}
 .boardwrap .toast:has(img){display:flex;align-items:center;gap:1.2cqw;width:max-content;max-width:80%;text-align:left}
-.boardwrap .toast img{width:auto;height:6cqw}
+.boardwrap .toast img{width:auto;height:2.8em}
 .soundrow{flex-wrap:nowrap}
 .btn.close{min-width:44px;min-height:44px;font-size:20px}
 .grid2{display:grid;grid-template-columns:minmax(0,1.4fr) repeat(2,minmax(0,1fr));gap:6px}
@@ -195,6 +195,7 @@ div.f{display:flex;flex-direction:column;gap:3px;font-size:13px;color:var(--mute
 
 <script src="board.js"></script>
 <script src="circuits.js"></script>
+<script src="roadmap.js"></script>
 <script src="engine.js"></script>
 <script>
 'use strict';
@@ -234,7 +235,7 @@ const chipOf = p => carIcon(p.id);
 const SOUNDS = {
   grid:['trackside',1,3,.5], go:['lights-out',1,22,.45,true], drive:['driving',.6,2,.45], turbo:['turbo',0,2.5,.55],
   problem:['problem',0,2.2,.5], pit:['pit',2,2.4,.6], bonus:['bonus',.2,1.8,.8], hire:['hire',0,1.15,.8],
-  finish:['finish',.9,2.6,.65], champion:['champion',1,7,.7], dice:['dice',.1,1.1,.9], theme:['home',0,26.7,.5,true]
+  finish:['finish',.9,2.6,.65], champion:['champion',1,7,.7], dice:['dice',.1,1.1,.9], card:['card',0,.62,.9], tyre:['tyre',0,1.08,.85], theme:['home',0,26.7,.5,true]
 };
 const AUDIO = {ctx:null, buffers:{}, live:{}, turn:0, played:[]};
 UI.sound = (() => { try { return localStorage.getItem('crazyracers.sound') !== 'off'; } catch { return true; } })();
@@ -330,6 +331,7 @@ const sfxFor = (p, key) => { if(!(p.isBot && UI.speed === 'instant')) sfx(key); 
 // ---------- board tokens ----------
 // the classic board plus the circuits drawn by tools/make_circuits.js; BOARD is always the one in use
 const TRACKS = {classic:Object.assign({name:'Classic', nameFr:'Classique', image:'board.jpg', thumb:'assets/thumbs/classic.jpg'}, BOARD), ...(window.CIRCUITS || {})};
+Object.entries(TRACKS).forEach(([k, t]) => { t.road = window.ROADMAP && ROADMAP.maps[k]; });
 const trackName = t => L(t.name, t.nameFr || t.name);
 const trackImage = t => L(t.image, t.imageFr || t.image);
 const trackThumb = t => L(t.thumb, t.thumbFr || t.thumb);
@@ -486,7 +488,58 @@ function placeCars(){
     el.classList.toggle('under', !!c.under);
   }));
 }
-function toast(t, picture){ UI.toast = t; const el = $('toast'); el.textContent = t; if(picture){ const im = new Image(); im.src = picture; im.alt = ''; el.prepend(im); } el.hidden = !t; }
+function toast(t, picture){
+  UI.toast = t; const el = $('toast');
+  el.textContent = t.replace(/(\d) (?=\d{3}(?!\d)|\$)/g, '$1\u00a0');   // an amount such as "1 000 $" stays on one line
+  if(picture){ const im = new Image(); im.onload = placeToast; im.src = picture; im.alt = ''; el.prepend(im); }
+  el.hidden = !t; placeToast(true);
+}
+
+// ---------- where a message goes: on the board, beside the road ----------
+// roadmap.js notes the road of each board; sums[y][x] counts its squares above and left of (x, y), for quick tests
+function roadSums(track){
+  if(!track.sums){ const {cols, rows} = ROADMAP, s = Array.from({length:rows + 1}, () => new Array(cols + 1).fill(0));
+    for(let y = 0; y < rows; y++) for(let x = 0; x < cols; x++) s[y + 1][x + 1] = s[y][x + 1] + s[y + 1][x] - s[y][x] + +track.road[y * cols + x];
+    track.sums = s; }
+  return track.sums;
+}
+function placeToast(fresh){
+  const el = $('toast'); if(!el || el.hidden || !window.BOARD || !BOARD.road) return;
+  const phone = document.body.classList.contains('phone'), frame = el.parentElement, W = frame.clientWidth, H = frame.clientHeight;
+  if(!W || !H) return;
+  // the board inside the frame: on a phone it is larger than the screen and moves with the car
+  const at = phone && window.PHONE && PHONE.at, bw = at ? parseFloat($('boardwrap').style.width) || W : W, bh = bw * BH / BW, bx = at ? at.x : 0, by = at ? at.y : 0;
+  const sums = roadSums(BOARD), {cols, rows} = ROADMAP, clamp = (v, max) => Math.max(0, Math.min(max, v));
+  const button = phone && frame.querySelector('.ph-zoom:not([hidden])');
+  // how much of the circuit (or of the zoom button) a box covers
+  const covered = (x, y, w, h) => {
+    const x0 = clamp(Math.floor((x - 3 - bx) / bw * cols), cols), x1 = clamp(Math.ceil((x + w + 3 - bx) / bw * cols), cols);
+    const y0 = clamp(Math.floor((y - 3 - by) / bh * rows), rows), y1 = clamp(Math.ceil((y + h + 3 - by) / bh * rows), rows);
+    const road = sums[y1][x1] - sums[y0][x1] - sums[y1][x0] + sums[y0][x0];
+    return road + (button && x + w > button.offsetLeft && y + h > button.offsetTop ? 99 : 0);
+  };
+  // while the picture follows a car, a message stays where it is as long as it hides nothing
+  if(fresh !== true && el.style.position !== 'fixed' && el.style.left && !covered(el.offsetLeft, el.offsetTop, el.offsetWidth, el.offsetHeight)) return;
+  const base = phone ? 17 : Math.max(14, bw * .021), widths = phone ? [W - 12, W * .74, W * .58] : [W * .56, W * .46, W * .37, W * .29];
+  Object.assign(el.style, {position:'absolute', transform:'none', bottom:'auto', right:'auto', width:'max-content', left:'0px', top:'0px'});
+  let least = null;
+  for(const size of [base, base * .86]) for(const width of widths){
+    el.style.fontSize = size + 'px'; el.style.maxWidth = width + 'px';
+    const w = el.offsetWidth, h = el.offsetHeight, homeY = phone ? 8 : H - h - 10;   // preferred: top on a phone, bottom on a computer
+    let best = null;
+    for(let y = 4; y <= H - h - 4; y += 6) for(let x = 4; x <= W - w - 4; x += 8){
+      const c = covered(x, y, w, h), far = Math.abs(x + w / 2 - W / 2) + Math.abs(y - homeY) * 1.5;
+      if(!c){ if(!best || far < best.far) best = {x, y, far}; }
+      else if(!least || c < least.c) least = {x, y, c, size, width};
+    }
+    if(best){ el.style.left = best.x + 'px'; el.style.top = best.y + 'px'; return; }
+  }
+  if(phone){   // the zoomed picture is full of road: just under it, over the driver bar
+    const r = frame.getBoundingClientRect();
+    Object.assign(el.style, {position:'fixed', fontSize:'16px', width:'auto', maxWidth:'none', left:'6px', right:'6px', top:(r.bottom + 2) + 'px'});
+  } else if(least){ Object.assign(el.style, {fontSize:least.size + 'px', maxWidth:least.width + 'px', left:least.x + 'px', top:least.y + 'px'}); }
+}
+new ResizeObserver(() => placeToast(true)).observe($('boardwrap'));
 
 // ---------- agents ----------
 function ask(q){
@@ -531,13 +584,14 @@ const hooks = {
         if(d.why !== UI.lastWhy && (d.why === 'bonus' || d.why === 'malus')) sfxFor(d.p, d.why === 'bonus' ? 'bonus' : 'problem');
         if(d.p.pos.path === 'pit' && d.p.pos.idx === 0 && ['step', 'chance'].includes(d.why)) sfxFor(d.p, 'pit');
         UI.lastWhy = d.why; placeCars(); render(); await sleep(STEP[UI.speed]); break;
-      case 'event': toast(d.p.name + L(': ', ' : ') + L(d.ev.text, d.ev.fr)); render(); await sleep(human ? 1900 : PAUSE[UI.speed] * 1.4); toast(''); break;
-      case 'card': { const ci = cardInfo(d.card); if(d.card.t === 'turbo') sfxFor(d.p, 'turbo'); if(d.card.t === 'prob') sfxFor(d.p, 'problem'); toast(d.p.name + L(' plays ', ' joue ') + ci.title + (d.target && d.target !== d.p ? L(' on ', ' sur ') + d.target.name : '')); render(); await sleep(PAUSE[UI.speed]); toast(''); break; }
+      case 'event': sfxFor(d.p, 'card'); toast(d.p.name + L(': ', ' : ') + L(d.ev.text, d.ev.fr)); render(); await sleep(human ? 1900 : PAUSE[UI.speed] * 1.4); toast(''); break;
+      case 'card': { const ci = cardInfo(d.card); if(d.card.t === 'turbo') sfxFor(d.p, 'turbo'); if(d.card.t === 'prob') sfxFor(d.p, d.card.k === 'tire' ? 'tyre' : 'problem'); toast(d.p.name + L(' plays ', ' joue ') + ci.title + (d.target && d.target !== d.p ? L(' on ', ' sur ') + d.target.name : '')); render(); await sleep(PAUSE[UI.speed]); toast(''); break; }
       case 'hire': {
         const n = d.p.hired, msg = L(`${d.p.name}: mechanic ${n} joins the team`, `${d.p.name} : le Mécano ${n} rejoint l’équipe`) + (n === 3 ? L('. Orange die unlocked!', '. Dé Orange débloqué !') : n === 5 ? L('. Green die unlocked!', '. Dé Vert débloqué !') : '');
         sfxFor(d.p, 'hire'); toast(msg, `assets/mechanics/${n}.png`); setTimeout(() => { if(UI.toast === msg) toast(''); }, 2000);
         render(); await sleep(PAUSE[UI.speed] / 2); break; }
-      case 'draw': case 'sponsorBuy': render(); await sleep(PAUSE[UI.speed] / 4); break;
+      case 'draw': sfxFor(d.p, 'card');   // falls through
+      case 'sponsorBuy': render(); await sleep(PAUSE[UI.speed] / 4); break;
       case 'bankrupt': toast(d.p.name + L(' is bankrupt and out of the race.', ' : faillite, hors de la course.')); placeCars(); render(); await sleep(PAUSE[UI.speed] * 1.5); toast(''); break;
       case 'finish': sfxFor(d.p, 'finish'); toast(d.p.name + L(' takes the chequered flag!', ' : drapeau à damier !')); render(); await sleep(PAUSE[UI.speed] * 1.4); toast(''); break;
       case 'grid': UI.gridWait = true; sfx('go'); snapCars(); toast((G.race > 1 ? L('Grid from the last race: ', 'Grille de la dernière course : ') : L('Grid: ', 'Grille : ')) + d.grid.map((p, i) => (i + 1) + '. ' + p.name).join('   ')); render(); await sleep(PAUSE[UI.speed] * 2.2); toast(''); break;
@@ -752,6 +806,7 @@ function renderModal(){
     el.innerHTML = `<div class="scrim light"><div class="modal ready" role="dialog" aria-modal="true" aria-label="${L('Start the qualifying lap', 'Lancer le tour de qualification')}"><h2>${L('Qualifying lap', 'Tour de qualification')}</h2>
       <img src="${trackThumb(BOARD)}" alt="" width="320" height="258"><p class="where"><b>${esc(trackName(BOARD))}</b> · ${races} ${racesWord(races)}, ${laps} ${lapsWord(laps)}</p>
       <p>${L('One lap to set the starting grid: the first across the line takes pole position.', 'Un tour pour établir la grille de départ : le premier à franchir la ligne prend la pole position.')}</p>
+      <p class="auto">${L('The dice are rolled automatically during this lap.', 'Pendant ce tour, les dés sont lancés automatiquement.')}</p>
       <button class="btn go" data-act="readygo" id="readygo">GO${L('!', '\u00a0!')}</button><button class="link" data-act="menu">${L('Back to settings', 'Retour aux réglages')}</button></div></div>`;
     const b = $('readygo'); if(b) b.focus({preventScroll:true});
   } else if(m.type === 'circuits'){

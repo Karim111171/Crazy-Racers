@@ -277,14 +277,19 @@ function createGame(opts) {
       await shift(p, bonus ? rules.bonusSteps : -rules.malusSteps, jump.t);
       if (p.finished || p.bankrupt) return;
     }
+    await applySquare(p, isTrial, 0);
+  }
+
+  // the cards of the square where a car stands. A car moved by an Event card applies the square where it arrives
+  // (the count of such moves is only a safety stop: Event cards move two squares and are drawn in turn)
+  async function applySquare(p, isTrial, moves) {
     for (const s of cellAt(p.pos).sym) {
+      if (p.finished || p.bankrupt) return;
       // no card is drawn in the qualifying lap
       if (s.t === 'course' && !isTrial) { await giveCourse(p, 'square'); await log(say.draws(p.name)); }
       else if (s.t === 'event' && !isTrial) {
-        // a car moved by the Event card can buy a Sponsor card where it lands, nothing else
-        if (await drawEvent(p)) return offerSponsor(p, isTrial);
+        if (await drawEvent(p)) return moves < 3 ? applySquare(p, isTrial, moves + 1) : offerSponsor(p, isTrial);
       } else if (s.t === 'sponsor') await offerSponsor(p, isTrial);
-      if (p.bankrupt) return;
     }
   }
 

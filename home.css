@@ -91,6 +91,7 @@ body.phone .randombtn{min-height:44px}
 .modal.ready{width:min(430px,100%);align-items:center;text-align:center}
 .modal.ready img{width:min(250px,70%);height:auto;border-radius:10px;border:2px solid var(--line)}
 .modal.ready .where{font:600 18px var(--display);text-transform:uppercase;letter-spacing:.03em}
+.modal.ready .auto{border:1px solid var(--flag);border-radius:10px;padding:6px 12px;font-weight:600}
 .modal.ready .go{width:100%;min-height:66px;font-size:36px;border-radius:14px;box-shadow:0 5px 0 #8a6d00}
 .modal.ready .link{min-height:44px;background:none;border:0;padding:0 14px;font-size:14px;text-decoration:underline;text-underline-offset:3px}
 body.phone .modal.ready{justify-content:center}

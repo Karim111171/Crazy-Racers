@@ -6,6 +6,7 @@
 - board.jpg  : board image used by the UI
 - phone.js, phone.css : the layout for phones held upright (same game, different screen)
 - home.css, assets/brand : the opening page, the game settings window and the car picture
+- roadmap.js : where the road is on each board, so messages are shown beside it (made by `node tools/make_roadmap.js`; run it after make_circuits.js)
 - desk.css : the computer layout (circuit on the left, one column on the right)
 - assets/sounds/home.mp3 : music of the opening page (starts at the first tap or click, fades out when a race starts)
 - assets/thumbs : small circuit pictures for the settings (made by tools/make_circuits.js)
