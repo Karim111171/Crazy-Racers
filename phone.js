@@ -26,7 +26,7 @@ function put(id, html){
 }
 const actor = () => game && (UI.pending ? UI.pending.ctx.p : UI.cur);
 // whose team and cards the buttons refer to: the driver acting now, otherwise the first person playing
-const viewer = () => actor() || (game && game.G.players.find(p => !p.isBot)) || (game && game.G.players[0]);
+const viewer = () => actor() || (game && game.online && game.G.players[game.seat]) || (game && game.G.players.find(p => !p.isBot)) || (game && game.G.players[0]);
 
 // ---------- camera: keep the car that is playing in the middle ----------
 function target(){

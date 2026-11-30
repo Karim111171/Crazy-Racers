@@ -172,6 +172,7 @@ div.f{display:flex;flex-direction:column;gap:3px;font-size:13px;color:var(--mute
 <link rel="stylesheet" href="rules.css">
 <link rel="stylesheet" href="home.css">
 <link rel="stylesheet" href="desk.css">
+<link rel="stylesheet" href="online/online.css">
 </head>
 <body>
 <div class="app">
@@ -569,7 +570,7 @@ const hooks = {
         toast(msg); render(); if(msg){ await sleep(PAUSE[UI.speed] * 1.6); toast(''); }
         break; }
       case 'trialStart':   // the qualifying lap waits for the GO button
-        toast(''); snapCars(); await new Promise(res => { UI.modal = {type:'ready', res}; render(); });
+        toast(''); snapCars(); if(!game.online) await new Promise(res => { UI.modal = {type:'ready', res}; render(); });   // online, the creator started
         sfx('grid'); toast(L('Qualifying lap: first across the line takes pole.', 'Tour de qualification : le premier à l’arrivée prend la pole position.')); snapCars(); render(); await sleep(PAUSE[UI.speed]); break;
       case 'turnStart':
         UI.cur = d.p; UI.dice = null; render();
@@ -963,5 +964,11 @@ render();
 <script src="rules-en.js"></script>
 <script src="rules-fr.js"></script>
 <script src="rules.js"></script>
+<script src="online/config.js"></script>
+<script src="online/realtime.js"></script>
+<script src="online/table.js"></script>
+<script src="online/mirror.js"></script>
+<script src="online/room.js"></script>
+<script src="online/ui.js"></script>
 </body>
 </html>

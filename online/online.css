@@ -1,0 +1,37 @@
+/* online play: the room windows, the turn clock and connection news */
+.modal.online{width:min(780px,100%)}
+.modal.online h2{margin:0}
+.modal.online .btn.wide{width:100%;min-height:48px;font-size:20px}
+.modal.online .btn.go{min-height:56px;font-size:26px}
+.modal.online .or{text-align:center;color:var(--muted);font-size:13px}
+.modal.online .wait{text-align:center;font:700 22px var(--display);padding:24px 0}
+.modal.online .problem{border:1px solid var(--red);border-radius:8px;padding:7px 10px;color:#ffb3ad}
+.joinrow{display:flex;gap:8px}
+.joinrow input[type=text]{flex:1;min-width:0;text-align:center;text-transform:uppercase;letter-spacing:.3em;font:800 24px var(--display)}
+.joinrow .btn{min-width:130px;font-size:20px}
+.codebox{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:14px;background:var(--panel2);border-radius:12px;padding:8px 12px}
+.codebox .code{font:800 40px var(--display);letter-spacing:.22em;color:var(--flag);user-select:all;-webkit-user-select:all}
+.lobbycols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px 20px;align-items:start}
+.seats,.hostset{display:flex;flex-direction:column;gap:8px}
+.seat{display:flex;align-items:center;gap:10px;min-height:44px}
+.seat .mini{width:24px;height:34px}
+.seat select,.seat .btn{flex:1;min-width:0;min-height:40px}
+.seat .who{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.seat .dot{width:12px;height:12px;border-radius:50%;background:var(--muted);opacity:.5}
+.seat .dot.on{background:var(--ok);opacity:1}
+@media (max-width:620px){.lobbycols{grid-template-columns:minmax(0,1fr)}.codebox .code{font-size:34px}}
+
+/* in a game the creator's device sets the pace */
+body.online #speed,body.online .top label[for=speed],body.online .ph-speed{display:none}
+body.online .modal:has(.ph-speed)>p.small:first-of-type{display:none}
+.clock:empty{display:none}
+.top .clock{background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:3px 10px;font:700 15px var(--display);text-transform:uppercase;color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
+body:not(.phone) .top .clock{order:3}
+.clock.mine{background:var(--flag)!important;color:var(--on-flag)!important;border-color:var(--flag)!important}
+.clock.urgent{background:var(--red)!important;color:#fff!important;border-color:var(--red)!important}
+/* phone: the clock takes the place of the second line of the title */
+body.phone .ph-title>span:has(.clock:not(:empty)){font-size:0}
+body.phone .ph-title .clock{display:inline-block;padding:0 9px;font-size:13px;font-weight:700;line-height:1.4;border-radius:6px;border:1px solid var(--line);background:var(--panel2);color:var(--ink)}
+body.phone .ph-title .clock:empty{display:none}
+#netbar{position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:30;max-width:calc(100% - 16px);width:max-content;text-align:center;background:var(--red);color:#fff;border-radius:8px;padding:7px 14px;font-weight:600;box-shadow:0 4px 14px rgba(0,0,0,.5)}
+@media (orientation:landscape) and (max-height:760px){.home-actions{width:min(640px,100%)}}

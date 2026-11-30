@@ -588,6 +588,9 @@ function makeBot(strategy, rng) {
   };
 }
 
-const api = {DEFAULT_RULES, EVENTS, createGame, makeBot, cardInfo, mulberry32, layout, PIT_ENTRY_IDX, MAIN_LEN, PIT_LEN};
+// how far a car has gone, for the standings (also used by screens that only receive the state of an online game)
+const progressOn = (board, p) => { const T = layout(board); return p.crossings * T.n + idxEq(T, p.pos); };
+
+const api = {DEFAULT_RULES, EVENTS, createGame, makeBot, cardInfo, mulberry32, layout, progressOn, PIT_ENTRY_IDX, MAIN_LEN, PIT_LEN};
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.CR = api;
 })(typeof window !== 'undefined' ? window : globalThis);
