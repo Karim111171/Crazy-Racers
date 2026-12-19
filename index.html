@@ -212,7 +212,7 @@ const MAX_LENGTH = 20;   // highest number of races, or of laps, in a custom gam
 const PRESETS = {quick:{races:1,laps:3,en:'Quick',fr:'Rapide'}, standard:{races:3,laps:3,en:'Standard',fr:'Standard'}, full:{races:5,laps:3,en:'Championship',fr:'Championnat'}};
 let game = null;
 const UI = {speed:'normal', pending:null, sel:null, dice:null, toast:'', cur:null, modal:'home', place:null, humans:0, lab:null,
-  setup:{n:3, names:[], types:['human','none','none','none','none','none'], circuit:'classic', circuits:[], preset:'quick', races:1, laps:2}};
+  setup:{n:3, names:[], types:['human','random','random','random','random','random'], circuit:'classic', circuits:[], preset:'quick', races:1, laps:2}};
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 // every text of the game is written twice, side by side: L(English, French)
@@ -569,19 +569,28 @@ const hooks = {
         const msg = G.rules.races > 1 ? L(`Race ${G.race} of ${G.rules.races}: `, `Course ${G.race} sur ${G.rules.races} : `) + trackName(BOARD) : '';
         toast(msg); render(); if(msg){ await sleep(PAUSE[UI.speed] * 1.6); toast(''); }
         break; }
-      case 'trialStart':   // the qualifying lap waits for the GO button
-        toast(''); snapCars(); if(!game.online) await new Promise(res => { UI.modal = {type:'ready', res}; render(); });   // online, the creator started
-        sfx('grid'); toast(L('Qualifying lap: first across the line takes pole.', 'Tour de qualification : le premier à l’arrivée prend la pole position.')); snapCars(); render(); await sleep(PAUSE[UI.speed]); break;
+      case 'drawStart': {   // the starting grid of the first race is drawn with the dice, in a window
+        UI.dice = null; UI.cur = null; toast(''); snapCars(); sfx('grid');
+        const m = UI.modal = {type:'draw', rounds:[], final:null, stage:game.online ? 'rolling' : 'intro'};
+        render();
+        if(m.stage === 'intro') await new Promise(res => { m.go = res; });   // the player throws the dice
+        m.stage = 'rolling'; render(); await sleep(game.online ? 0 : 500);
+        break; }
+      case 'gridRoll': {
+        const m = UI.modal; if(!m || m.type !== 'draw') break;
+        m.rounds.push({rolls:d.rolls, tie:d.tie, place:d.place}); sfx('dice'); render();
+        if(!game.online) await sleep(UI.speed === 'instant' ? 1300 : 2100);   // online, the table sets the pace
+        break; }
       case 'turnStart':
         UI.cur = d.p; UI.dice = null; render();
-        if(human && UI.humans > 1 && UI.speed !== 'instant' && !G.trial){ await passModal(d.p); }   // nothing is secret in the qualifying lap
+        if(human && UI.humans > 1 && UI.speed !== 'instant'){ await passModal(d.p); }
         else await sleep(PAUSE[UI.speed] / 3);
         break;
       case 'roll':
         // dice first; the engine sound is only for dice totals above 7, and waits until the car actually moves
-        UI.dice = {list:d.dice, sum:d.sum, bonus:d.bonus, cap:d.capital, trial:G.trial}; UI.lastWhy = ''; UI.driveDue = d.sum > 7; if(UI.gridWait && G.phase === 'race'){ UI.gridWait = false; stopSfx('go'); } sfxFor(d.p, 'dice'); render(); await sleep(human ? 800 : PAUSE[UI.speed]); break;
+        UI.dice = {list:d.dice, sum:d.sum, bonus:d.bonus, cap:d.capital}; UI.lastWhy = ''; UI.driveDue = d.sum > 7; if(UI.gridWait && G.phase === 'race'){ UI.gridWait = false; stopSfx('go'); } sfxFor(d.p, 'dice'); render(); await sleep(human ? 800 : PAUSE[UI.speed]); break;
       case 'move':
-        if(UI.driveDue && ['step', 'chance', 'trial'].includes(d.why)){ UI.driveDue = false; sfxFor(d.p, 'drive'); }
+        if(UI.driveDue && ['step', 'chance'].includes(d.why)){ UI.driveDue = false; sfxFor(d.p, 'drive'); }
         if(d.why !== UI.lastWhy && (d.why === 'bonus' || d.why === 'malus')) sfxFor(d.p, d.why === 'bonus' ? 'bonus' : 'problem');
         if(d.p.pos.path === 'pit' && d.p.pos.idx === 0 && ['step', 'chance'].includes(d.why)) sfxFor(d.p, 'pit');
         UI.lastWhy = d.why; placeCars(); render(); await sleep(STEP[UI.speed]); break;
@@ -595,13 +604,12 @@ const hooks = {
       case 'sponsorBuy': render(); await sleep(PAUSE[UI.speed] / 4); break;
       case 'bankrupt': toast(d.p.name + L(' is bankrupt and out of the race.', ' : faillite, hors de la course.')); placeCars(); render(); await sleep(PAUSE[UI.speed] * 1.5); toast(''); break;
       case 'finish': sfxFor(d.p, 'finish'); toast(d.p.name + L(' takes the chequered flag!', ' : drapeau à damier !')); render(); await sleep(PAUSE[UI.speed] * 1.4); toast(''); break;
-      case 'grid': UI.gridWait = true; sfx('go'); snapCars(); toast((G.race > 1 ? L('Grid from the last race: ', 'Grille de la dernière course : ') : L('Grid: ', 'Grille : ')) + d.grid.map((p, i) => (i + 1) + '. ' + p.name).join('   ')); render(); await sleep(PAUSE[UI.speed] * 2.2); toast(''); break;
+      case 'grid': {
+        const m = UI.modal && UI.modal.type === 'draw' ? UI.modal : null;
+        if(m){ m.final = d.grid; m.stage = 'done'; render(); if(!game.online){ await new Promise(res => { m.go = res; }); if(UI.modal === m) UI.modal = null; } }   // GO: the draw has been read
+        UI.gridWait = true; sfx('go'); snapCars(); if(!m) toast((G.race > 1 ? L('Grid from the last race: ', 'Grille de la dernière course : ') : L('Grid: ', 'Grille : ')) + d.grid.map((p, i) => (i + 1) + '. ' + p.name).join('   ')); render(); await sleep(PAUSE[UI.speed] * 2.2); toast(''); break; }
       case 'sponsorsPlaced': render(); break;
-      case 'tieRoll': {
-        sfx('dice'); toast(L(`Tie for place ${d.place + 1}! Dice roll: `, `Égalité pour la place ${d.place + 1} ! Lancer de dés : `) + d.rolls.map(r => `${r.p.name} ${r.dice[0].v} + ${r.dice[1].v} = ${r.sum}`).join('  ·  ')); render();
-        const mine = d.rolls.some(r => !r.p.isBot);   // leave a person time to read it, even at Instant speed
-        await sleep(mine ? Math.max(3000, PAUSE[UI.speed] * 2) : PAUSE[UI.speed] * 2); toast(''); break; }
-      case 'raceGo': UI.cur = null; render(); toast(L('Lights out!', 'C’est parti !')); await sleep(PAUSE[UI.speed]); toast(''); break;
+      case 'raceGo': if(UI.modal && UI.modal.type === 'draw') UI.modal = null; UI.cur = null; render(); toast(L('Lights out!', 'C’est parti !')); await sleep(PAUSE[UI.speed]); toast(''); break;
       case 'turnEnd': placeCars(); break;
       case 'raceEnd': await new Promise(res => { UI.modal = {type:'result', res, rows:d.res, last: G.race >= G.rules.races, next: trackName(UI.boards[G.race % UI.boards.length])}; render(); }); break;
     }
@@ -614,7 +622,7 @@ function passModal(p){
 // ---------- rendering ----------
 function laps(p){
   const G = game.G, grid = L('Grid', 'Grille');
-  if(G.phase !== 'race' && G.phase !== 'result') return G.phase === 'trial' && p.crossings >= 1 ? L('Lap 1', 'Tour 1') : grid;
+  if(G.phase !== 'race' && G.phase !== 'result') return grid;
   return p.finished ? L('Finished', 'Arrivé') : p.crossings < 1 ? grid : L('Lap ', 'Tour ') + Math.min(p.crossings, G.rules.laps) + '/' + G.rules.laps;
 }
 const SPEEDS = {slow:['Slow','Lente'], normal:['Normal','Normale'], fast:['Fast','Rapide'], instant:['Instant','Instantanée']};
@@ -622,7 +630,7 @@ const speedName = k => L(...SPEEDS[k]);
 function renderStrip(){
   const G = game && game.G;
   if(!G){ $('strip').innerHTML = ''; return; }
-  const ph = {trial:L('Qualifying lap', 'Qualification'), grid:L('Grid', 'Grille'), sponsors:'Sponsors', race:L('Race', 'Course'), result:L('Result', 'Résultat'), done:L('Championship over', 'Championnat terminé')}[G.phase] || '';
+  const ph = {draw:L('Grid draw', 'Tirage de la grille'), grid:L('Grid', 'Grille'), sponsors:'Sponsors', race:L('Race', 'Course'), result:L('Result', 'Résultat'), done:L('Championship over', 'Championnat terminé')}[G.phase] || '';
   const html = `<span class="tag">${trackName(BOARD)}</span><span class="tag hot">${L('Race', 'Course')} ${G.race}/${G.rules.races}</span><span class="tag">${G.phase === 'race' ? L('Round ', 'Manche ') + G.round : ph}</span>
     <label class="small" for="speed">${L('Speed', 'Vitesse')}</label><select id="speed" style="width:auto" aria-label="${L('Speed', 'Vitesse')}">${Object.keys(STEP).map(k => `<option value="${k}" ${UI.speed === k ? 'selected' : ''}>${speedName(k)}</option>`).join('')}</select>
     <button class="btn alt sm" data-act="rules">${L('Rules', 'Règles')}</button>
@@ -660,9 +668,9 @@ function teamHTML(p){
 }
 function diceHTML(){
   const d = UI.dice; if(!d) return '';
-  const headline = d.trial ? `${d.sum} ${L('squares', 'cases')}` : `${d.cap} ${L('movement point' + plural(d.cap), 'point' + plural(d.cap) + ' de déplacement')}`;
+  const headline = `${d.cap} ${L('movement point' + plural(d.cap), 'point' + plural(d.cap) + ' de déplacement')}`;
   const detail = d.bonus ? L('Dice ', 'Dés ') + d.sum + ' ' + (d.bonus > 0 ? '+' : '') + d.bonus + L(' from cards/events', ' (cartes et événements)')
-    : d.trial ? L('Qualifying lap: only the dice move the cars', 'Qualification : seuls les dés font avancer') : L('Each square costs 1 to 3 points', 'Chaque case coûte de 1 à 3 points');
+    : L('Each square costs 1 to 3 points', 'Chaque case coûte de 1 à 3 points');
   return `<div class="row"><div class="dice">${d.list.map(x => `<div class="die ${x.k}" title="${L(dieName(x.k) + ' die', 'Dé ' + dieName(x.k))}">${x.v}</div>`).join('')}</div>
    <div class="grow"><b class="num" style="font:700 22px var(--display)">${headline}</b><div class="small">${detail}</div></div></div>`;
 }
@@ -748,7 +756,7 @@ function actionHTML(){
 }
 function standingsHTML(){
   const G = game.G;
-  const rows = G.players.slice().sort((a, b) => G.phase === 'race' || G.phase === 'result' || G.phase === 'trial' ? (a.bankrupt - b.bankrupt) || (b.finished - a.finished) || game.progress(b) - game.progress(a) : a.id - b.id);
+  const rows = G.players.slice().sort((a, b) => G.phase === 'race' || G.phase === 'result' ? (a.bankrupt - b.bankrupt) || (b.finished - a.finished) || game.progress(b) - game.progress(a) : a.id - b.id);
   const shortLap = p => p.finished && (G.phase === 'race' || G.phase === 'result') ? L('Done', 'Fini') : laps(p).replace(/^(Lap|Tour) /, '');
   return `<section class="card"><h2>${L('Standings', 'Classement')}</h2><div style="overflow-x:auto"><table><thead><tr><th></th><th>${L('Driver', 'Pilote')}</th><th>${L('Lap', 'Tour')}</th><th class="r" title="${L('Race cards in hand, and sponsor cards', 'Cartes Course en main et cartes Sponsor')}">${L('Cards', 'Cartes')}</th><th class="r">Pts</th><th class="r">${L('Cash', 'Argent')}</th></tr></thead><tbody>
     ${rows.map(p => `<tr class="${UI.cur === p ? 'now' : ''}"><td>${chipOf(p)}</td><td class="name" title="${esc(p.name)}">${esc(p.name)}${p.bankrupt ? ` <span class="chip bad">${L('out', 'éliminé')}</span>` : ''}${p.problems.length ? ' <span class="chip bad">!</span>' : ''}${p.hired ? ` <span class="chip">M${p.hired}</span>` : ''}</td><td>${p.bankrupt ? '-' : shortLap(p)}</td><td class="r" title="${p.hand.length} ${L('race card' + plural(p.hand.length), 'carte' + plural(p.hand.length) + ' Course')}, ${p.sponsorCards} ${L('sponsor card' + plural(p.sponsorCards), 'carte' + plural(p.sponsorCards) + ' Sponsor')}">${p.sponsorCards ? `<span class="chip spons">S${p.sponsorCards}</span> ` : ''}${p.hand.length}</td><td class="r">${p.points}</td><td class="r">${money(p.cash)}</td></tr>`).join('')}
@@ -805,14 +813,19 @@ function renderModal(){
   } else if(m.type === 'pass'){
     el.innerHTML = `<div class="scrim"><div class="modal" role="dialog" aria-modal="true"><h2>${chipOf(m.p)} ${esc(m.p.name)}, ${L('you’re up', 'à vous')}</h2><p>${L('Pass the device, then tap when only you can see the screen. Your hand is shown after this.', 'Passez l’appareil, puis touchez le bouton quand vous seul voyez l’écran. Vos cartes s’affichent ensuite.')}</p><button class="btn" data-act="passok" id="passok">${L('I’m ready', 'Voir mes cartes')}</button></div></div>`;
     const b = $('passok'); if(b) b.focus();
-  } else if(m.type === 'ready'){
-    const races = game.G.rules.races, laps = game.G.rules.laps;
-    el.innerHTML = `<div class="scrim light"><div class="modal ready" role="dialog" aria-modal="true" aria-label="${L('Start the qualifying lap', 'Lancer le tour de qualification')}"><h2>${L('Qualifying lap', 'Tour de qualification')}</h2>
-      <img src="${trackThumb(BOARD)}" alt="" width="320" height="258"><p class="where"><b>${esc(trackName(BOARD))}</b> · ${races} ${racesWord(races)}, ${laps} ${lapsWord(laps)}</p>
-      <p>${L('One lap to set the starting grid: the first across the line takes pole position.', 'Un tour pour établir la grille de départ : le premier à franchir la ligne prend la pole position.')}</p>
-      <p class="auto">${L('The dice are rolled automatically during this lap.', 'Pendant ce tour, les dés sont lancés automatiquement.')}</p>
-      <button class="btn go" data-act="readygo" id="readygo">GO${L('!', '\u00a0!')}</button><button class="link" data-act="menu">${L('Back to settings', 'Retour aux réglages')}</button></div></div>`;
-    const b = $('readygo'); if(b) b.focus({preventScroll:true});
+  } else if(m.type === 'draw'){
+    const G = game.G, races = G.rules.races, laps = G.rules.laps;
+    const rounds = m.rounds.map(rd => `<section class="round${rd.tie ? ' tie' : ''}">${rd.tie ? `<h3>${L(`Tie for place ${rd.place + 1}: roll again`, `Égalité pour la place ${rd.place + 1} : on relance`)}</h3>` : ''}
+      ${rd.rolls.map(r => `<div class="drow">${chipOf(r.p)}<span class="nm">${esc(r.p.name)}</span><span class="dice">${r.dice.map(x => `<span class="die ${x.k}">${x.v}</span>`).join('')}</span><b class="sum">${r.sum}</b></div>`).join('')}</section>`).join('');
+    const final = m.final ? `<section class="gridlist"><h3>${L('Starting grid', 'Grille de départ')}</h3><ol>${m.final.map((p, i) => `<li>${chipOf(p)}<span>${esc(p.name)}</span>${i === 0 ? `<em>${L('pole position', 'pole position')}</em>` : ''}</li>`).join('')}</ol></section>` : '';
+    el.innerHTML = `<div class="scrim light"><div class="modal draw" role="dialog" aria-modal="true" aria-label="${L('Starting grid draw', 'Tirage de la grille de départ')}"><h2>${L('Starting grid draw', 'Tirage de la grille')}</h2>
+      ${m.stage === 'intro' ? `<img src="${trackThumb(BOARD)}" alt="" width="320" height="258"><p class="where"><b>${esc(trackName(BOARD))}</b> · ${races} ${racesWord(races)}, ${laps} ${lapsWord(laps)}</p>`
+        : `<div class="drawrounds">${rounds}${final}</div>`}
+      <p class="how">${m.stage === 'done' ? L('Read the grid, then start the race.', 'Lisez la grille, puis lancez la course.') : L('Each driver rolls the two dice. The highest total takes pole position, and so on. Drivers who tie roll again.', 'Chaque pilote lance les deux dés. Le plus gros total prend la pole position, et ainsi de suite. En cas d’égalité, les pilotes concernés relancent.')}</p>
+      ${m.stage === 'intro' ? `<button class="btn go" data-act="drawroll" id="drawroll">${L('Roll the dice', 'Lancer les dés')}</button><button class="link" data-act="menu">${L('Back to settings', 'Retour aux réglages')}</button>`
+        : m.stage === 'done' ? `<button class="btn go" data-act="readygo" id="readygo">GO${L('!', '\u00a0!')}</button>` : ''}</div></div>`;
+    const box = el.querySelector('.drawrounds'); if(box) box.scrollTop = box.scrollHeight;
+    const b = $('drawroll') || $('readygo'); if(b) b.focus({preventScroll:true});
   } else if(m.type === 'circuits'){
     el.innerHTML = circuitsHTML();
   } else if(m.type === 'result'){
@@ -905,7 +918,9 @@ document.addEventListener('click', e => {
     case 'lab': UI.modal = {type:'lab'}; renderModal(); break;
     case 'labclose': UI.modal = 'home'; renderModal(); break;
     case 'runlab': runLab(); break;
-    case 'readygo': { const m = UI.modal; if(!m || m.type !== 'ready') break; UI.waiting = false; stopSfx('theme'); UI.modal = null; render(); m.res(); break; }
+    case 'drawroll': { const m = UI.modal; if(!m || m.type !== 'draw' || !m.go) break; const go = m.go; m.go = null; go(); break; }
+    case 'readygo': { const m = UI.modal; if(!m || m.type !== 'draw' || m.stage !== 'done') break; UI.waiting = false; stopSfx('theme');
+      if(m.go){ const go = m.go; m.go = null; go(); } else { UI.modal = null; render(); } break; }   // online, there is nothing to wait for
     case 'passok': { const m = UI.modal; UI.modal = null; render(); m.res(); break; }
     case 'resultok': { const m = UI.modal; UI.modal = null; render(); m.res(); break; }
     case 'roll': q.resolve({type:'roll'}); break;

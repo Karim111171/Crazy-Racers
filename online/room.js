@@ -122,8 +122,8 @@ function hostRoom({connect, boards, identity, lobby, record, handlers, save, clo
     start() {
       if (lobby.started) return;
       const seed = new Uint32Array(random(4).buffer)[0] % 2147483647, rng = CR.mulberry32(seed ^ 0x1234abc), {races, laps, circuit} = lobby.settings;
-      // empty places become novice bots; "random" is drawn now
-      lobby.seats = lobby.seats.map(s => s.kind === 'open' ? {kind: 'none'} : s.kind === 'random' ? {kind: BOT_LEVELS[Math.floor(rng() * 3)]} : s);
+      // empty places become random bots; the level is drawn now
+      lobby.seats = lobby.seats.map(s => s.kind === 'open' || s.kind === 'random' ? {kind: BOT_LEVELS[Math.floor(rng() * 3)]} : s);
       let bots = 0;
       lobby.seats.forEach(s => { if (s.kind !== 'human') s.name = 'Bot ' + 'ABCDE'[bots++]; });
       const all = Object.keys(boards); let bag = [];

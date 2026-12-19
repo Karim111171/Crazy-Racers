@@ -84,8 +84,8 @@ const LOG = {
     chanceMove: n => n + ' uses Chance to step onto the next square.',
     pits: n => n + ' enters the pit lane: all problems fixed.',
     tie: (place, rolls) => 'Tie for place ' + place + ', dice roll: ' + rolls + '.',
-    qualifying: () => '--- Qualifying lap ---',
-    qualRoll: (n, dice, sum) => n + ' rolls ' + dice + ' = ' + sum + ' (qualifying lap, costs ignored).',
+    draw: () => '--- Starting grid draw ---',
+    drawRoll: rolls => 'Grid draw, dice roll: ' + rolls + '.',
     race: (r, of) => '=== Race ' + r + ' of ' + of + ' ===',
     grid: (prev, list) => 'Grid' + (prev ? ' (result of race ' + prev + ')' : '') + ': ' + list,
     plots: (n, k) => n + ' places ' + k + ' sponsor plot(s).',
@@ -113,8 +113,8 @@ const LOG = {
     chanceMove: n => n + ' : carte Chance pour passer sur la case suivante.',
     pits: n => n + ' : entrée aux stands, tout est réparé.',
     tie: (place, rolls) => 'Égalité pour la place ' + place + ', lancer de dés : ' + rolls + '.',
-    qualifying: () => '--- Tour de qualification ---',
-    qualRoll: (n, dice, sum) => n + ' : dés ' + dice + ' = ' + sum + ' (qualification, sans les coûts).',
+    draw: () => '--- Tirage de la grille ---',
+    drawRoll: rolls => 'Tirage de la grille, lancer de dés : ' + rolls + '.',
     race: (r, of) => '=== Course ' + r + ' sur ' + of + ' ===',
     grid: (prev, list) => 'Grille' + (prev ? ' (résultat de la course ' + prev + ')' : '') + ' : ' + list,
     plots: (n, k) => n + ' : ' + k + ' sponsor(s) placé(s).',
@@ -174,7 +174,7 @@ function createGame(opts) {
       problems: [], mods: [], bankrupt: false, elimOrder: 0, pos: {path: 'main', idx: T.n - 1},
       crossings: 0, finished: false, finishRound: 0, beyond: 0, grid: i, raceRank: 0, lastSum: 0
     })),
-    courseDeck: [], courseDiscard: [], eventDeck: [], need: 0, trial: false
+    courseDeck: [], courseDiscard: [], eventDeck: [], need: 0
   };
   const P = G.players;
   const log = async msg => { if (!opts.noLog) G.log.push(msg); if (hooks.log) hooks.log(msg); };
@@ -244,7 +244,7 @@ function createGame(opts) {
     p.crossings = Math.max(0, p.crossings + cross);
     if (!p.finished && p.crossings >= G.need) { p.finished = true; p.finishRound = G.round; p.beyond = 0; }
   }
-  async function shift(p, n, why) {         // free movement (bonus, malus, events, trial dice)
+  async function shift(p, n, why) {         // free movement (bonus, malus, events)
     const dir = n >= 0 ? 1 : -1;
     for (let i = 0; i < Math.abs(n); i++) {
       const wasFinished = p.finished;
@@ -256,40 +256,39 @@ function createGame(opts) {
   }
 
   // a Sponsor card is offered to a car that has just landed on a sponsor square; none are sold during the last race
-  // (the qualifying lap still sells them, because they can be placed on that race)
-  async function offerSponsor(p, isTrial) {
+  // (a card could only be used in a race that comes after it)
+  async function offerSponsor(p) {
     if (p.finished || p.bankrupt || !cellAt(p.pos).sym.some(s => s.t === 'sponsor')) return;
-    const onSale = isTrial || G.race < rules.races;
+    const onSale = G.race < rules.races;
     if (onSale && p.cash >= rules.sponsorCost && await agentOf(p).buySponsor({G, p})) {
       p.cash -= rules.sponsorCost; p.sponsorCards++; await log(say.sponsor(p.name)); await E('sponsorBuy', {p});
     }
   }
 
   // what happens where a car stops. Nothing applies to a car that did not move.
-  async function landing(p, sum, isTrial, moved) {
+  async function landing(p, sum, moved) {
     if (p.finished || p.bankrupt || !moved) return;
-    // bonus and malus squares count in the race only, not in the qualifying lap. A car moved by one draws nothing
-    // on that square, then applies the square where it arrives (but never a second bonus or malus)
-    const jump = isTrial ? null : cellAt(p.pos).sym.find(s => (s.t === 'bonus' || s.t === 'malus') && sum === s.n);
+    // A car moved by a bonus or a malus draws nothing on that square, then applies the square where it arrives
+    // (but never a second bonus or malus)
+    const jump = cellAt(p.pos).sym.find(s => (s.t === 'bonus' || s.t === 'malus') && sum === s.n);
     if (jump) {
       const bonus = jump.t === 'bonus';
       await log(say.jump(p.name, bonus, jump.n, bonus ? rules.bonusSteps : rules.malusSteps));
       await shift(p, bonus ? rules.bonusSteps : -rules.malusSteps, jump.t);
       if (p.finished || p.bankrupt) return;
     }
-    await applySquare(p, isTrial, 0);
+    await applySquare(p, 0);
   }
 
   // the cards of the square where a car stands. A car moved by an Event card applies the square where it arrives
   // (the count of such moves is only a safety stop: Event cards move two squares and are drawn in turn)
-  async function applySquare(p, isTrial, moves) {
+  async function applySquare(p, moves) {
     for (const s of cellAt(p.pos).sym) {
       if (p.finished || p.bankrupt) return;
-      // no card is drawn in the qualifying lap
-      if (s.t === 'course' && !isTrial) { await giveCourse(p, 'square'); await log(say.draws(p.name)); }
-      else if (s.t === 'event' && !isTrial) {
-        if (await drawEvent(p)) return moves < 3 ? applySquare(p, isTrial, moves + 1) : offerSponsor(p, isTrial);
-      } else if (s.t === 'sponsor') await offerSponsor(p, isTrial);
+      if (s.t === 'course') { await giveCourse(p, 'square'); await log(say.draws(p.name)); }
+      else if (s.t === 'event') {
+        if (await drawEvent(p)) return moves < 3 ? applySquare(p, moves + 1) : offerSponsor(p);
+      } else if (s.t === 'sponsor') await offerSponsor(p);
     }
   }
 
@@ -297,13 +296,13 @@ function createGame(opts) {
     const ev = G.eventDeck.shift(); G.eventDeck.push(ev);
     await log(say.event(p.name, ev));
     await E('event', {p, ev});
-    if (ev.cash) { if (ev.cash > 0) p.cash += ev.cash; else await pay(p, -ev.cash, 'event', !G.trial); }
+    if (ev.cash) { if (ev.cash > 0) p.cash += ev.cash; else await pay(p, -ev.cash, 'event', true); }
     if (p.bankrupt) return;
-    if (ev.perMech) await pay(p, -ev.perMech * p.hired, 'overtime', !G.trial);
+    if (ev.perMech) await pay(p, -ev.perMech * p.hired, 'overtime', true);
     if (p.bankrupt) return;
     if (ev.mod) p.mods.push({n: ev.mod, src: 'event'});
     if (ev.move) await shift(p, ev.move, 'event');
-    if (ev.draw && !G.trial) await giveCourse(p, 'event');
+    if (ev.draw) await giveCourse(p, 'event');
     if (ev.lose && p.hand.length) { const i = Math.floor(rng() * p.hand.length); G.courseDiscard.push(p.hand.splice(i, 1)[0]); }
     return !!ev.move;
   }
@@ -366,7 +365,7 @@ function createGame(opts) {
     await E('roll', {p, dice, sum, bonus, capital});
     const from = p.pos;
     await move(p, capital);
-    if (!p.finished && !p.bankrupt) await landing(p, sum, false, p.pos !== from);
+    if (!p.finished && !p.bankrupt) await landing(p, sum, p.pos !== from);
     if (p.finished) { await log(say.flag(p.name)); await E('finish', {p}); }
     await E('turnEnd', {p});
   }
@@ -404,12 +403,14 @@ function createGame(opts) {
     }
   }
 
-  // ---------- qualifying lap ----------
-  // Players still level roll the two dice: the highest total goes in front, and those who tie again roll again.
+  // ---------- the starting grid of the first race ----------
+  // Every player rolls the two dice: the highest total takes pole position and so on down the grid.
+  // Players still level roll again, among themselves, until they are separated.
   async function rollOff(tied, place, depth = 0) {
     const rolls = tied.map(p => { const dice = [{k: 'white', v: dieRoll('white')}, {k: 'red', v: dieRoll('red')}]; return {p, dice, sum: dice[0].v + dice[1].v}; });
-    await log(say.tie(place + 1, rolls.map(r => r.p.name + ' ' + r.sum).join(', ')));
-    await E('tieRoll', {rolls, place});
+    const text = rolls.map(r => r.p.name + ' ' + r.sum).join(', ');
+    await log(depth ? say.tie(place + 1, text) : say.drawRoll(text));
+    await E('gridRoll', {rolls, place, tie: depth > 0});
     const order = [];
     for (const total of [...new Set(rolls.map(r => r.sum))].sort((a, b) => b - a)) {
       const level = rolls.filter(r => r.sum === total).map(r => r.p);
@@ -417,36 +418,10 @@ function createGame(opts) {
     }
     return order;
   }
-  async function trial() {
-    G.phase = 'trial'; G.trial = true; G.need = 2;
-    const cars = activeCars();
-    cars.forEach(p => { p.pos = {path: 'main', idx: T.n - 1}; p.crossings = 0; p.finished = false; p.beyond = 0; p.finishRound = 0; p.mods = []; });
-    await log(say.qualifying()); await E('trialStart', {});
-    let round = 0;
-    while (cars.some(p => !p.finished) && round < 200) {
-      round++; G.round = round;
-      for (const p of cars) {
-        if (p.finished) continue;
-        await E('turnStart', {p});
-        const dice = [{k: 'white', v: dieRoll('white')}, {k: 'red', v: dieRoll('red')}];
-        const sum = dice[0].v + dice[1].v; p.lastSum = sum;
-        const bonus = p.mods.reduce((s, m) => s + m.n, 0); p.mods = [];
-        await log(say.qualRoll(p.name, dice.map(d => d.v).join(' + '), sum));
-        await E('roll', {p, dice, sum, bonus: 0, capital: sum});
-        await shift(p, sum, 'trial');
-        if (!p.finished) await landing(p, sum, true, true);
-        await E('turnEnd', {p});
-      }
-    }
-    const level = (a, b) => a.finishRound - b.finishRound || b.beyond - a.beyond;
-    const sorted = cars.slice().sort(level), order = [];
-    for (let i = 0; i < sorted.length;) {
-      let j = i + 1; while (j < sorted.length && level(sorted[i], sorted[j]) === 0) j++;
-      order.push(...(j - i > 1 ? await rollOff(sorted.slice(i, j), i) : [sorted[i]]));
-      i = j;
-    }
-    G.trial = false;
-    return order;
+  async function drawGrid() {
+    G.phase = 'draw';
+    await log(say.draw()); await E('drawStart', {});
+    return rollOff(activeCars(), 0);
   }
 
   // ---------- one race ----------
@@ -461,8 +436,8 @@ function createGame(opts) {
     for (const p of P) for (let i = 0; i < rules.startCards; i++) { const c = drawCourse(); if (c) p.hand.push(c); }
     await log(say.race(G.race, rules.races)); await E('raceStart', {});
 
-    // The qualifying lap sets the grid for the first race only. After that, cars start in the order they finished the previous race.
-    const grid = G.race === 1 ? await trial() : G.lastResult.map(r => r.p);
+    // A dice draw sets the grid of the first race. After that, cars start in the order they finished the previous race.
+    const grid = G.race === 1 ? await drawGrid() : G.lastResult.map(r => r.p);
     grid.forEach((p, i) => { p.grid = i; });
     await log(say.grid(G.race > 1 ? G.race - 1 : 0, grid.map((p, i) => (i + 1) + '. ' + p.name).join('  ')));
     grid.forEach((p, i) => { p.pos = {path: 'main', idx: T.n - 1 - Math.floor(i / 2)}; p.crossings = 0; p.finished = false; p.beyond = 0; });

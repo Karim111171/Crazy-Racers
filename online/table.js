@@ -24,8 +24,8 @@ const CR = typeof module !== 'undefined' && module.exports ? require('../engine.
 const TURN_MS = 30000;   // thinking time of one turn
 const MIN_ASK_MS = 7000; // a question met after the roll (pit lane, Chance, sponsor, discard) gets at least this long
 // time left between two events so that every screen can show them (milliseconds)
-const PACE = {raceStart:1500, trialStart:1000, turnStart:300, roll:900, move:240, event:1900, card:1200, hire:900,
-  draw:300, sponsorBuy:300, bankrupt:1500, finish:1400, grid:2200, sponsorsPlaced:300, raceGo:900, tieRoll:3000};
+const PACE = {raceStart:1500, drawStart:800, turnStart:300, roll:900, move:240, event:1900, card:1200, hire:900,
+  draw:300, sponsorBuy:300, bankrupt:1500, finish:1400, grid:2200, sponsorsPlaced:300, raceGo:900, gridRoll:3200};
 
 const KINDS = ['cardPhase', 'pitEntry', 'useChance', 'buySponsor', 'placeSponsors', 'discard'];
 const yesNo = v => typeof v === 'boolean' ? v : undefined;
@@ -71,7 +71,7 @@ function createTable(opts) {
   function view() {
     const G = game.G;
     return {
-      race: G.race, round: G.round, phase: G.phase, need: G.need, trial: G.trial, elim: G.elim, rules: G.rules,
+      race: G.race, round: G.round, phase: G.phase, need: G.need, elim: G.elim, rules: G.rules,
       boardKey: setup.boardKeys[Math.max(0, G.race - 1) % setup.boardKeys.length],
       plots: G.plots.map(x => ({...x})), log: G.log.slice(-40), logLength: G.log.length,
       players: G.players.map(p => { const o = {}; for (const [k, x] of Object.entries(p)) if (k !== 'agent') o[k] = JSON.parse(JSON.stringify(x === undefined ? null : x));
@@ -96,8 +96,8 @@ function createTable(opts) {
     const shown = {...data};
     if (type === 'draw') delete shown.card;               // which card was drawn is the player's secret
     opts.send('all', {t: 'event', seq, type, data: pack(shown), view: view()});
-    // after a race, everyone reads the results before the next one starts
-    if (type === 'raceEnd') await resultsRead();
+    // after a race, everyone reads the results before the next one starts; the same after the draw of the first grid
+    if (type === 'raceEnd' || (type === 'grid' && game.G.race === 1)) await resultsRead();
     else { const ms = pace(type); if (ms > 0) await new Promise(done => clock.setTimeout(done, ms)); }
     if (stopped) return never();
   }

@@ -29,7 +29,7 @@ function screen(label) {
     onGame(m) { if (!s.mirror) s.mirror = createMirror({boards: BOARDS, seat: s.seat}); if (m.t === 'hand' || m.t === 'ask') s.others.push(m);
       const got = s.mirror.apply(m);
       if (got.t === 'end') s.ended = true;
-      if (got.type === 'raceEnd') s.room.send({t: 'ready'});
+      if (got.type === 'raceEnd' || got.type === 'grid') s.room.send({t: 'ready'});
       if (got.t === 'ask' && !s.silent) { s.asked++; s.room.send({t: 'answer', id: got.ask.id, value: bot[got.ask.kind](got.ask.ctx)}); } },
     onError(e) { s.errors.push(e); }, onStatus() {}, onHost(here) { s.hostHere = here; }
   };

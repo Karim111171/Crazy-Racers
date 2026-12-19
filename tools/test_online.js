@@ -32,7 +32,7 @@ function connect(setup, clock, extra = {}) {
     for (const [seat, screen] of Object.entries(screens)) {
       if (to !== 'all' && +seat !== to) continue;
       const got = screen.mirror.apply(JSON.parse(text));          // through text, as over a network
-      if (got.t === 'event') { screen.events++; if (got.type === 'raceEnd') queueMicrotask(() => link.table.receive(+seat, {t: 'ready'})); }
+      if (got.t === 'event') { screen.events++; if (got.type === 'raceEnd' || got.type === 'grid') queueMicrotask(() => link.table.receive(+seat, {t: 'ready'})); }
       if (got.t === 'refused') screen.refused.push(msg);
       if (got.t === 'ask') { screen.asks.push({...got.ask, at: clock.now()}); const table = link.table;
         queueMicrotask(() => { if (extra.behaviour && extra.behaviour(+seat, got.ask, link) === 'silent') return;

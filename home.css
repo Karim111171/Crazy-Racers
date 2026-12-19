@@ -86,7 +86,7 @@ body.phone .modal.setup .actions .btn.alt{flex:1 1 0;min-width:0;font-size:16px;
 .randombtn{display:flex;align-items:center;gap:6px;min-height:34px;padding:2px 14px;border-radius:999px;border:2px solid var(--line);background:var(--panel2);font:700 15px var(--display);text-transform:uppercase;letter-spacing:.03em}
 .randombtn[aria-pressed="true"]{background:var(--flag);border-color:var(--flag);color:var(--on-flag)}
 body.phone .randombtn{min-height:44px}
-/* before the qualifying lap: the circuit and a big GO */
+/* the starting grid draw: the circuit, the dice of each driver, the grid and a big GO */
 .scrim.light{background:rgba(8,10,14,.62)}
 .modal.ready{width:min(430px,100%);align-items:center;text-align:center}
 .modal.ready img{width:min(250px,70%);height:auto;border-radius:10px;border:2px solid var(--line)}
@@ -97,4 +97,25 @@ body.phone .randombtn{min-height:44px}
 body.phone .modal.ready{justify-content:center}
 body.phone .modal.ready>.btn.go{min-height:72px}
 body.phone .modal.ready>.link:last-child{margin-top:0}
-
+.modal.draw{width:min(500px,100%);align-items:stretch;text-align:center}
+.modal.draw>img{align-self:center;width:min(250px,70%);height:auto;border-radius:10px;border:2px solid var(--line)}
+.modal.draw .where{font:600 18px var(--display);text-transform:uppercase;letter-spacing:.03em}
+.modal.draw .how{font-size:14px;color:var(--muted)}
+.modal.draw .go{width:100%;min-height:66px;font-size:36px;border-radius:14px;box-shadow:0 5px 0 #8a6d00}
+.modal.draw .link{align-self:center;min-height:44px;background:none;border:0;padding:0 14px;font-size:14px;text-decoration:underline;text-underline-offset:3px}
+.drawrounds{display:flex;flex-direction:column;gap:8px;max-height:calc(100dvh - 300px);overflow:auto;text-align:left}
+.drawrounds h3{font:700 16px var(--display);text-transform:uppercase;letter-spacing:.04em;color:var(--flag);margin:0 0 3px}
+.round{background:var(--panel2);border-radius:10px;padding:6px 10px}
+.round.tie{border:1px solid var(--flag)}
+.drow{display:flex;align-items:center;gap:10px;min-height:38px}
+.drow .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.drow .dice{display:flex;gap:5px}
+.drow .die{width:30px;height:30px;font-size:20px}
+.drow .sum{min-width:34px;text-align:right;font:800 26px var(--display);font-variant-numeric:tabular-nums}
+.gridlist{background:var(--panel2);border:1px solid var(--flag);border-radius:10px;padding:6px 10px}
+.gridlist ol{list-style:none;counter-reset:g;margin:0;padding:0}
+.gridlist li{counter-increment:g;display:flex;align-items:center;gap:10px;min-height:36px;font-weight:600}
+.gridlist li::before{content:counter(g);min-width:20px;font:800 22px var(--display);color:var(--flag)}
+.gridlist em{margin-left:auto;font-style:normal;font:700 13px var(--display);text-transform:uppercase;color:var(--flag)}
+body.phone .modal.draw{justify-content:flex-start}
+body.phone .drawrounds{max-height:none}

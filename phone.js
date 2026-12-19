@@ -84,7 +84,7 @@ renderStrip = function(){
   if(!PH.on) return desktop.renderStrip();
   const G = game && game.G;
   if(!G){ put('strip', ''); return; }
-  const p = viewer(), ph = {trial:L('Qualifying lap', 'Qualification'), grid:L('Starting grid', 'Grille de départ'), sponsors:'Sponsors', race:L('Round ', 'Manche ') + G.round, result:L('Race result', 'Résultat'), done:L('Championship over', 'Championnat terminé')}[G.phase] || '';
+  const p = viewer(), ph = {draw:L('Grid draw', 'Tirage'), grid:L('Starting grid', 'Grille de départ'), sponsors:'Sponsors', race:L('Round ', 'Manche ') + G.round, result:L('Race result', 'Résultat'), done:L('Championship over', 'Championnat terminé')}[G.phase] || '';
   const lap = G.phase === 'race' && p && (p.crossings > 0 || p.finished) ? ' · ' + laps(p) : '';
   put('strip', `<button class="ph-icon" data-act="phmenu" aria-label="Menu">${ICON.menu}</button>
     <div class="ph-title"><b>${L('Race', 'Course')} ${G.race}/${G.rules.races}${lap}</b><span>${esc(trackName(BOARD))} · ${ph}</span></div>
@@ -120,7 +120,7 @@ function actionAreaHTML(p){
   }
   if(q && (q.type === 'place' || q.type === 'discard')) return `<p class="ph-wait">${q.type === 'place' ? L('Place your sponsors', 'Placez vos sponsors') : L('Discard a card', 'Défaussez une carte')}</p>`;
   if(q) return actionHTML();   // pit lane, Chance and sponsor questions
-  const who = !p ? {trial:L('Qualifying lap', 'Tour de qualification'), grid:L('The grid is set', 'La grille est prête'), sponsors:L('Sponsors are being placed', 'Placement des sponsors'), race:L('Lights out!', 'C’est parti !')}[G.phase] || L('Get ready', 'Préparez-vous')
+  const who = !p ? {draw:L('Grid draw', 'Tirage de la grille'), grid:L('The grid is set', 'La grille est prête'), sponsors:L('Sponsors are being placed', 'Placement des sponsors'), race:L('Lights out!', 'C’est parti !')}[G.phase] || L('Get ready', 'Préparez-vous')
     : p.isBot ? `${esc(p.name)} ${L('is driving…', 'joue…')}` : L('Your move', 'À vous');
   return (UI.dice ? diceHTML() : '') + `<div class="ph-wait">${who}</div>`;
 }

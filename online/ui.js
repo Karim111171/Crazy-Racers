@@ -143,7 +143,7 @@ function lobbyHTML(){
   const open = l.seats.filter(x => x.kind === 'open').length;
   return `<div class="codebox"><span class="label">${L('Room code', 'Code du salon')}</span><b class="code">${esc(l.code)}</b><button class="btn alt sm" data-act="onshare" id="onshare">${L('Share the link', 'Partager le lien')}</button></div>
     <div class="lobbycols"><div class="seats">${seats}</div>${setup}</div>
-    <p class="small">${L('30 seconds a turn.', '30 secondes par tour.')} ${host ? (open ? L('Free places become novice bots when you start.', 'Les places libres deviennent des bots novices au départ.') : '') + ' ' + L('Keep this screen open: your device runs the game.', 'Gardez cet écran ouvert : votre appareil fait tourner la partie.') : L('Waiting for the creator to start…', 'En attente du départ par le créateur…')}</p>
+    <p class="small">${L('30 seconds a turn.', '30 secondes par tour.')} ${host ? (open ? L('Free places become random bots when you start.', 'Les places libres deviennent des bots au hasard au départ.') : '') + ' ' + L('Keep this screen open: your device runs the game.', 'Gardez cet écran ouvert : votre appareil fait tourner la partie.') : L('Waiting for the creator to start…', 'En attente du départ par le créateur…')}</p>
     ${host ? `<button class="btn wide go" data-act="onstart">${L('Start the game', 'Lancer la partie')}</button>` : ''}`;
 }
 function windowHTML(){
@@ -194,7 +194,7 @@ function status(){
     if(playing() && O.clock && !O.over){
       const left = Math.max(0, Math.ceil((O.clock.until - performance.now()) / 1000)), p = O.clock.seat == null ? null : game.G.players[O.clock.seat];
       const mine = O.clock.seat === O.seat;
-      text = (mine ? L('Your turn', 'À vous') : p ? esc(p.name) : L('Results', 'Résultats')) + ' · ' + left + ' s'; urgent = mine && left <= 10;
+      text = (mine ? L('Your turn', 'À vous') : p ? esc(p.name) : game.G.phase === 'result' ? L('Results', 'Résultats') : L('Starting grid', 'Grille')) + ' · ' + left + ' s'; urgent = mine && left <= 10;
     }
     if(c.textContent !== text) c.textContent = text;
     c.classList.toggle('urgent', urgent); c.classList.toggle('mine', !!(O.clock && O.clock.seat === O.seat));
@@ -214,6 +214,7 @@ document.addEventListener('click', e => {
     if(O.over){ leave(); UI.modal = 'home'; resetGame(); } else { O.paused = UI.modal; UI.modal = {type:'onleave'}; renderModal(); }
     return;
   }
+  if(a === 'readygo' && playing() && O.room) O.room.send({t:'ready'});   // the grid is read: the game may go on
   if(!a.startsWith('on')) return;
   e.stopPropagation();
   const typed = () => { const n = $('onname'); if(n) store.set('name', CRRoom.cleanName(n.value)); };
